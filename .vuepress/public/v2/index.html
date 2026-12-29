@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Keys.pub Protocol 2</title>
-  <meta name="description" content="Keys.pub Protocol 2 starts with a signing key and a sigchain. Follow a document, a GitHub claim and a private conversation as it grows into a group.">
+  <meta name="description" content="Keys.pub Protocol 2 starts with one key and one sigchain. Follow Alice from an offline signature to device recovery, group chat, signed introductions and cryptographic migration.">
   <style>
     body {
       max-width: 62rem;
@@ -39,8 +39,9 @@
     [id] { scroll-margin-top: 1.5rem; }
     code, pre { font-size: .9em; }
     pre { white-space: pre-wrap; }
+    #example-bytes section { max-height: 15rem; overflow: auto; padding: .25rem; user-select: all; }
     table { border-collapse: collapse; width: 100%; font-size: .95em; }
-    th, td { padding: .4em .6em .4em 0; text-align: left; vertical-align: top; border-bottom: 1px solid #ccc; }
+    th, td { overflow-wrap: normal; padding: .4em .6em .4em 0; text-align: left; vertical-align: top; border-bottom: 1px solid #ccc; }
     caption { margin-bottom: .5em; text-align: left; font-style: italic; }
     .skip:not(:focus) { position: absolute; left: -999rem; }
     .skip:focus { position: fixed; top: .25rem; left: .25rem; z-index: 1; background: white; }
@@ -54,9 +55,13 @@
     @media (max-width: 52rem) and (scripting: none) {
       nav { position: static; max-height: none; }
     }
+    @media (max-width: 30rem) {
+      table { font-size: .875em; }
+      th, td { padding-right: .35em; hyphens: auto; }
+    }
     @media print {
       body { display: block; padding: 0; font-size: 11pt; }
-      nav, .skip, footer { display: none; }
+      nav, .skip, footer, #example-bytes { display: none; }
       h1, h2, h3, caption { break-after: avoid; }
       tr, pre { break-inside: avoid; }
       a { color: inherit; }
@@ -69,22 +74,26 @@
     <details open>
       <summary>Contents</summary>
       <ol>
-        <li><a href="#exchange">The first exchange</a></li>
+        <li><a href="#exchange">One key, one sigchain</a></li>
         <li><a href="#origins">From Protocol 1</a></li>
-        <li><a href="#identity">Who holds which key?</a></li>
-        <li><a href="#history">A contact over time</a></li>
+        <li><a href="#identity">What fits in an ID</a></li>
+        <li><a href="#history">Reading a sigchain</a></li>
         <li><a href="#verification">Verification order</a></li>
-        <li><a href="#claims">Public claims</a></li>
-        <li class="part"><a href="#profile">Cryptographic choices</a></li>
-        <li><a href="#signatures">Signing a document</a></li>
-        <li><a href="#conversation">Starting a chat</a></li>
-        <li><a href="#secrecy">Forward secrecy</a></li>
+        <li><a href="#signatures">A worked signature</a></li>
+        <li class="part"><a href="#claims">Public claims</a></li>
+        <li><a href="#introductions">A small web of trust</a></li>
+        <li class="part"><a href="#devices">Adding a device</a></li>
+        <li><a href="#hardware">Hardware and passkeys</a></li>
+        <li><a href="#conversation">A private conversation</a></li>
+        <li><a href="#loss">The lost Mac</a></li>
+        <li><a href="#expansion">Inviting Carol</a></li>
+        <li class="part"><a href="#secrecy">Offline and forward secrecy</a></li>
         <li><a href="#attachment">Sending a file</a></li>
         <li><a href="#archive">Portable archives</a></li>
-        <li class="part"><a href="#expansion">Adding a third person</a></li>
-        <li><a href="#concurrency">Concurrent changes</a></li>
-        <li><a href="#reconnection">Repair after a split</a></li>
-        <li class="part"><a href="#migration">Changing algorithms</a></li>
+        <li class="part"><a href="#concurrency">Concurrent changes</a></li>
+        <li><a href="#reconnection">Repairing a split</a></li>
+        <li class="part"><a href="#profile">Cryptographic choices</a></li>
+        <li><a href="#migration">Changing algorithms</a></li>
         <li><a href="#client">The macOS client</a></li>
         <li><a href="#evidence">Evidence and limits</a></li>
       </ol>
@@ -94,966 +103,806 @@
   <main id="paper" tabindex="-1">
     <header>
       <h1>Keys.pub Protocol 2</h1>
-      <small>December 2026 draft · Wire profile <code>01</code> · <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/README.md">Specification</a> · <a href="/v1/">Keys.pub Protocol 1</a></small>
-      <p>Alice wants Bob to check a document she signed. She starts with
-        <a href="#one-key">one key and one signed history</a>. Bob can verify her signature
-        without creating a key or going online.</p>
-      <p>Later they want to exchange private files. Should Bob be able to open the same encrypted
-        file on a new computer five years from now? A conversation can forget yesterday’s message
-        keys. A portable archive needs a secret that survives the conversation.</p>
-      <p>Protocol 2 lets people verify contacts, share files and chat without an account or a
-        required server. People can also <a href="#claims">link a public account</a> if they choose.
-        This paper follows the document from the first exchange of keys to a
-        group conversation divided by a network outage. The design still needs independent
-        review and working, interoperable clients.</p>
+      <small>Design draft · December 2026 · <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/README.md">Specification</a> · <a href="/v1/">Keys.pub Protocol 1</a></small>
+      <p>Alice signs a document. Bob checks it on a laptop with the network turned off.
+        <strong>One signing key and one signed history are enough.</strong></p>
+      <p>Later, Alice adds a phone, starts a private conversation with Bob and loses her Mac.
+        What should she have to replace? Which files can she still open? Can Bob still tell
+        that it’s Alice? Those questions determine what belongs in the history and what
+        belongs on each device.</p>
+      <p>This paper describes a proposed protocol. The
+        <a href="#signatures">first signature</a> is a working example.
+        The <a href="#loss">lost Mac</a> and <a href="#reconnection">split group</a>
+        are scenarios a client still has to demonstrate.</p>
     </header>
 
     <section>
-      <h2 id="exchange">1. The first exchange</h2>
-      <p>Imagine two laptops on a table, both offline. Alice chooses “Create key”. Her Mac
-        generates a signing key and uses it to sign the first entry in a history called a
-        <em>sigchain</em>. She gives Bob a public contact file, a document and its signature.
-        To find out whose key signed the document, Bob needs an independent check with Alice.</p>
+      <h2 id="exchange">1. One key and one sigchain</h2>
+      <p id="one-key">Alice chooses “Create key”. Her computer generates a secret signing key and
+        the corresponding public key. Together they are her <em>owner key</em>. She signs the
+        first entry in a record called a <em>sigchain</em>. The entry says only that this
+        history has begun. Its name is <code>Create</code>.</p>
+      <p>She can stop there. She can sign one document or a thousand. Each signature travels
+        with its document or in a separate file. Her sigchain still contains one entry.
+        Neither the documents nor a list of their readers appears in it.</p>
+      <h3>What Bob receives</h3>
       <ol>
-        <li><strong>Check the file.</strong> Bob’s app verifies every change in order. It computes
-          a short description of the exact history it received, called a <em>checkpoint</em>.</li>
-        <li><strong>Compare displays.</strong> Bob compares the protocol version, full identity ID,
-          change number and history fingerprint with Alice’s own display.
-          Reading two copies of the same file would miss a substitution.</li>
-        <li><strong>Save the result.</strong> Bob labels the entry “Alice” and saves the exact
-          public key and history he checked. This saved association is a <em>pin</em>. The label
-          stays on his laptop.</li>
+        <li>A public <strong>contact file</strong> containing Alice’s public key and signed history.</li>
+        <li>The <strong>document</strong>, down to the last byte.</li>
+        <li>A <strong>signature</strong> that binds those bytes to a signer and the authority it used.</li>
       </ol>
-      <p>Bob now has what he needs to check Alice’s signature and any public claims she signs.
-        Alice can stop here. If they later want to chat, Bob creates his own key and Alice
-        compares it with him. Neither needs a second identity or a permanent encryption key.
-        A single-use invitation can let Alice
-        start the chat even if Bob goes offline before she writes the first message.</p>
-
-      <h3>What the comparison buys</h3>
-      <p>Anyone carrying the file can delay, copy or discard it. A later comparison lets Bob
-        recognize a conflicting history or an older copy of one he has already seen. If Alice
-        changes keys tomorrow and Bob never receives the update, his copy may look completely
-        valid. The honest status is <em>last verified locally</em>.</p>
-      <p>The design assumes each person can trust their own display and device at the time of
-        comparison. A compromised laptop can show a false result. A recipient can keep plaintext.
-        Even a transport that sees only ciphertext may learn who exchanged it, when and how much.</p>
+      <p>Bob needs no account, private key or internet connection. He checks that the history is
+        consistent and the signature is valid. If someone handed him a different key along with a
+        different document and matching signature, both checks could still succeed.</p>
+      <p>So Bob compares what he sees with Alice’s own trusted display. They check her ID
+        and the current end of her history. He saves that exact key under the name “Alice”.
+        Next time, his computer can tell him what changed. This is the whole
+        <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/history.md#start-with-one-key">first workflow</a>.</p>
+      <p>There is one immediate risk. If Alice keeps her only secret on the Mac, losing it
+        can mean losing the identity. She can choose <a href="#devices">separate custody</a>
+        before she starts relying on it.</p>
     </section>
 
     <section>
-      <h2 id="origins">2. What changed from Protocol 1?</h2>
-      <p>In <a href="/v1/">Keys.pub Protocol 1</a>, Bob could verify Alice’s signature with
-        just her <a href="/v1/#identity"><code>kex</code> identifier</a>. It contained her
-        Ed25519 public key. He could also convert that key to X25519 to encrypt a reply.
-        Neither step required a directory or a signed history.</p>
-      <p>Alice used a <a href="/v1/#history">sigchain</a> when she wanted to publish a change.
-        To link a GitHub account she signed a public post, then signed a chain entry that also
-        recorded the post’s address and the entry’s position. Bob could find the key through
-        a directory and compare both statements. Deleting the post removed evidence at the site.
-        <a href="/v1/#revocation">Signing a revocation</a> withdrew the claim on the chain.</p>
-      <p>Protocol 2 keeps one key and one history as its starting point. The first entry now
-        creates the identity. The owner can later authorize separate keys for daily use without
-        changing the ID. Bob can still <a href="#one-id">paste one string</a> to receive the
-        public keys. The short form is a fingerprint and needs a contact file or a saved copy.
-        A public <a href="#claims">claim</a> can be checked directly with the site.</p>
-      <p>Alice and Bob start with fresh keys and compare the new identity independently.
-        A Protocol 1 signature cannot establish trust in a Protocol 2 identity.</p>
+      <h2 id="origins">2. What to keep from Protocol 1</h2>
+      <p><a href="/v1/">Keys.pub Protocol 1</a> borrowed the idea of a signed history and
+        public account proofs from <a href="https://book.keybase.io/docs/teams/puk">Keybase</a>.
+        The appeal was closer to exchanging a PGP key. You could hand someone one key,
+        check one history and get to work.</p>
+      <p>Protocol 2 keeps that small beginning. It changes the meaning of the history when
+        you have several devices. The history answers “What has this owner authorized?”
+        A conversation has its own answer to “Who can read the next message?”</p>
+      <table>
+        <caption>Three choices that follow from that distinction</caption>
+        <thead><tr><th scope="col">Question</th><th scope="col">Protocol 1</th><th scope="col">Protocol 2</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">What can I get from the ID?</th><td>A <code>kex</code> ID carries a signing key convertible to an encryption key.</td><td>A fingerprint identifies a public contact. The contact carries the actual keys.</td></tr>
+          <tr><th scope="row">How do I check an entry?</th><td>Reconstruct unsigned JSON using an agreed signature position.</td><td>Verify a received byte string before interpreting its operation.</td></tr>
+          <tr><th scope="row">How do I stop using a lost device?</th><td>Copies of the same secret act as the same key.</td><td>Give each device its own grant. Withdraw the lost one and remove its access in each chat.</td></tr>
+        </tbody>
+      </table>
+      <p>Protocol 1 remains a separate historical specification. There is no automatic conversion
+        of old keys, claims or trust decisions. This draft also replaces the earlier Protocol 2
+        encodings. A reader refuses unknown versions.</p>
     </section>
 
     <section>
-      <h2 id="identity">3. Who holds which key?</h2>
-      <p>A public key can travel in a contact file. Its matching private key stays with the person
-        who signs or decrypts. The consequence of losing a secret depends on its job.</p>
-
-      <h3 id="one-key">How far can Alice get with one key?</h3>
-      <p>With one <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md#start-with-one-key">owner key</a>,
-        Alice can sign files, link a GitHub account, withdraw that link and retire the identity.
-        Signing a document leaves the history alone. Publishing or withdrawing a claim adds one
-        signed entry. The first contact file is 3,889 bytes.</p>
-      <p>That same key can authorize a <a href="#conversation">private chat</a> with Bob or
-        <a href="#expansion">a group</a> with Bob and Carol. The app makes fresh keys for the
-        conversation. Alice approves her chat signing key once. The group can then exchange
-        messages and attachments while the owner key is locked. Nothing about the group goes
-        into Alice’s public history.</p>
-      <p>The cost is easy to miss. When Alice signs a document or certifies a new chat key,
-        she unlocks the key that controls her identity. The app asks for approval each time.
-        Different signed labels keep a document signature from being accepted as a change of
-        keys. They cannot protect the secret on a compromised Mac.</p>
-
-      <h3>When would she add working keys?</h3>
-      <p>Alice may want to keep her owner key offline, or receive an encrypted file that she
-        can reopen in five years without her chat history. “Add working keys” gives her a
-        separate everyday signer and an Archive key in
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md#add-working-keys">one signed entry</a>.
-        Alice keeps her ID, her history and her claims. Bob compares the new checkpoint with her.
-        The owner now signs only history. Alice can also start with these keys already installed
-        if she wants to keep the owner secret offline from the beginning.</p>
-      <table>
-        <caption>Alice’s keys and how often she needs them</caption>
-        <thead>
-          <tr><th scope="col">Role</th><th scope="col">What the secret can do</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Owner</th><td>Control the history and claims. Until delegation, sign documents and certify fresh chat keys.</td></tr>
-          <tr><th scope="row">Content signer</th><td>Sign documents and authorize a separate signing key for a chat device.</td></tr>
-          <tr><th scope="row">Archive</th><td>Recover file keys from archives addressed to this generation of Alice’s identity.</td></tr>
-          <tr><th scope="row">Conversation</th><td>Join a conversation, authenticate a device and derive changing message keys. Each membership has separate secrets.</td></tr>
-        </tbody>
-      </table>
-      <p>Each additional key has an independent secret. The everyday signer cannot rewrite Alice’s
-        contact history. Keeping her Archive key for old files need never give a new laptop the
-        secrets of a former chat.</p>
-
-      <h3 id="one-id">Can Bob get both public keys from one ID?</h3>
-      <p>A <em>hash</em> turns a sequence of bytes into a fixed-size fingerprint. Protocol 2 hashes the
-        owner public key with a role label and version to make the stable identity ID. A different
-        label identifies the specific signer, even when the owner signs directly. These fingerprints start with <code>keys1</code>
-        and <code>ksig1</code> respectively. Each is 88 lowercase characters, including a
-        <a href="https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki">Bech32m checksum</a>
-        to catch copying errors. A correctly typed ID can still belong to the wrong person.</p>
-      <p>Imagine Bob has just unpacked a new Mac. It has no saved contacts and no internet.
-        Alice can send him <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md#one-id-for-both-roles">one self-contained ID</a>.
-        He pastes it once. His Mac verifies Alice’s history, extracts her signing key to check a
-        document and finds her Archive key if she has one. He still compares the contact with
-        Alice before using it. The string carries no private keys.</p>
-      <table>
-        <caption>Two ways to share the same identity</caption>
-        <thead><tr><th scope="col">Alice chooses</th><th scope="col">What Bob receives</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Copy ID</th><td>88 characters. Bob can find a saved contact or compare the owner fingerprint. His new Mac still needs the public keys.</td></tr>
-          <tr><th scope="row">Copy ID with keys</th><td>5,211 characters at creation with one key, or 8,581 with the working pair. The same ID, a dot and the signed contact data. The text grows with the history. Exporting a file carries the same information.</td></tr>
-        </tbody>
-      </table>
-      <p>The difference from the Protocol 1 <code>kex</code> ID is how the keys get there.
-        <a href="https://www.rfc-editor.org/rfc/rfc9881.html#section-4">ML-DSA-44</a> uses a
-        1,312-byte public key. The <a href="https://www.ietf.org/archive/id/draft-ietf-hpke-pq-05.html#section-4">X-Wing</a>
-        public key takes another 1,216 bytes. These standards provide no conversion from one to
-        the other. Publishing the private seeds used to generate them would give Bob control of
-        Alice’s keys. Instead the owner signs both public keys together.</p>
-
-      <h3>Why give one key so much authority?</h3>
-      <p>Several co-signers could make a stolen key less powerful. Independent witnesses could
-        help contacts discover conflicting histories. Both require decisions about who is trusted,
-        how they stay available and what happens when they disappear. Protocol 2 uses one owner so a
-        person can make a change alone, offline. The price is a hard recovery boundary.</p>
-      <p>If Alice loses a working secret, a safe owner can authorize fresh working keys. If someone
-        may hold her owner secret, that person can sign an equally plausible replacement or retirement.
-        Bob freezes the identity. They establish a fresh one by independent comparison. The old key
-        gets no deciding vote.</p>
+      <h2 id="identity">3. A short ID and a complete contact</h2>
+      <p id="one-id">Alice has one stable identity ID. It is a fingerprint of the owner’s
+        public key, the identity format and a label that says exactly what is being identified.
+        It occupies 48 bytes. In text, a prefix and a copying checksum bring it to 88 characters.</p>
+      <p>This is the public test identity used throughout the first example.</p>
+      <p><code id="p2-owner">keys12dryanzatp3p4praw92azn6ks6dpchrzzlx3fmt7em42gkngpszaauj2xykgxzl6z8r0eexft3z55gzsm6x</code></p>
+      <p>Use the entire ID for comparison. The checksum can catch a typing error.
+        It cannot tell Bob that the key belongs to Alice.</p>
+      <h3>Why can’t Bob turn the ID into a key?</h3>
+      <p>In <a href="/v1/#conversion">Protocol 1</a> the signing public key fit inside the ID.
+        A specified conversion gave the encryption public key. Here the signing public key
+        alone takes 1,952 bytes. Each optional encryption key is independent. Forty-eight
+        bytes cannot carry all those choices. Publishing a secret seed so that everyone
+        could recreate them would give everyone the secrets.</p>
+      <p>There are two ways to share. If Bob has the contact already, the short ID identifies
+        it. For a first exchange, Alice can send a binary contact or paste a longer form
+        containing the ID, a dot and the rest of the contact. The first contact takes
+        5,418 bytes or 7,249 text characters. Both forms work offline.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/history.md#contact-exchange">full contact</a> grows.
+        The short ID stays the same when Alice adds a phone, withdraws a grant or issues
+        a public claim. Replacing the owner creates a different identity. A new fingerprint
+        always needs its own comparison.</p>
     </section>
 
     <section>
-      <h2 id="history">4. A contact over time</h2>
-      <p>For this example Alice started with working keys. Now she has a new laptop. She wants future files encrypted to its Archive key while keeping
-        her old laptop’s private key offline for earlier files. She signs a <em>Rotate</em> event
-        with the owner key. The event replaces both working keys together. Bob can check the change
-        under the same owner he met before.</p>
-      <p>Each event has a sequence number and the fingerprint of its predecessor, called the
-        <em>head</em>. The first event uses the identity ID as its predecessor. Changing an earlier
-        event changes the link the next event must carry. The file includes the whole history so
-        Bob can check every link independently.</p>
-      <table>
-        <caption>Three exports of Alice’s contact in the <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md#contact-starting-with-working-keys">test examples</a></caption>
-        <thead>
-          <tr><th scope="col">Event</th><th scope="col">File size</th><th scope="col">Bob’s decision</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">1. Create with working keys</th><td>6,417 bytes</td><td>Compare the first checkpoint with Alice and save it.</td></tr>
-          <tr><th scope="row">2. Rotate</th><td>11,473 bytes</td><td>Stop new use of the old keys immediately. Compare the new checkpoint before using the replacement.</td></tr>
-          <tr><th scope="row">3. Retire</th><td>14,001 bytes</td><td>Close the identity permanently, even if Bob missed the earlier rotation.</td></tr>
-        </tbody>
-      </table>
-      <p>All three copies carry the same identity ID. This is why the first comparison includes
-        the sequence and the head. After Bob accepts event 2, another copy of event 1 is stale.
-        A damaged third event makes the entire import fail. Arbitrary input cannot replace or
-        disable a good contact.</p>
-      <details>
-        <summary>Compare the first two checkpoints</summary>
-        <p>These values come from the public test files. Both use profile <code>01</code> and
-          the same full ID. The change number and the head differ.</p>
-        <pre>Identity ID
-keys18mjgdjlhkhj6mqvvfqxy62l4dh99cxcxc7qga700cjy20mnansfqdm8w33jthphlem3ypxnurhpkumtllmv
+      <h2 id="history">4. How a contact changes over time</h2>
+      <p>Every entry has a number, a link to its predecessor, one operation and an owner
+        signature. The first entry links to the identity ID itself. A fingerprint of the
+        signed input is called its <em>head</em>. The next entry includes that head.</p>
+      <pre>1  Create              ← identity ID
+2  Grant Mac           ← head of 1
+3  Grant phone         ← head of 2
+4  Withdraw Mac grant  ← head of 3</pre>
+      <p>Entry 4 points back in two ways. The normal link says it follows entry 3.
+        Its operation names the precise grant at entry 2. The phone keeps its authority.
+        Adding an unrelated claim later changes the head again and leaves the phone alone.</p>
+      <h3 id="fingerprints">Three things worth remembering</h3>
+      <ul>
+        <li><strong>Identity.</strong> Which owner key did Bob compare?</li>
+        <li><strong>Checkpoint.</strong> Which version, ID, sequence number and full head
+          did he last compare? How much more has he seen since?</li>
+        <li><strong>Grant.</strong> Which exact key and permission has he agreed to use?</li>
+      </ul>
+      <p>A valid extension advances what Bob knows. It takes away withdrawn permissions
+        immediately. A new grant awaits its own review. An older contact file can’t bring
+        a lost key back into use.</p>
+      <p>If two valid entries disagree at the same position, Bob keeps both and pauses.
+        Either a copy of the owner key or a restored writer using stale state could have
+        produced the conflict. A longer branch can’t settle which writer should be in control.</p>
+      <p>Alice therefore has <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/devices.md#one-writer">one writer</a>.
+        Before signing, it records the exact entry it intends to sign. After a crash it can
+        finish that entry or return the saved result. It cannot sign a different successor
+        just because the first copy failed to arrive. A secret backup by itself cannot
+        tell a restored writer what was last signed.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/history.md#state-transitions">ten operations</a> cover creation,
+        retirement, grants of device and file keys, claims, introductions and their withdrawals.
+        A history may have 1,024 entries. Each new permission must leave space to withdraw
+        every open permission and retire. Routine signatures, messages and local contact
+        labels consume no entries.</p>
+    </section>
 
-Head at sequence 1
-jzTPU1hyxo9zhlVsSZOSioaDeTF8G22dYWvg8EqnKlSdlzDd8agjz0ZhE-pBGTBh
+    <section>
+      <h2 id="verification">5. Verify the bytes before reading the operation</h2>
+      <p>In the <a href="/v1/#verification">Protocol 1 JSON recipe</a> a reader locates
+        the signature at bytes <code>9:97</code> and reconstructs the unsigned statement.
+        That makes the position of a JSON field part of the verification rule.</p>
+      <p>Here the first 48 bytes identify the owner. One byte selects the identity format.
+        In format <code>02</code> the last 3,309 bytes are always the signature. Everything
+        before it is the original signed prefix. No field needs to be removed or reprinted.</p>
+      <pre>     48 bytes   Owner ID
+      1 byte    Identity format
+      8 bytes   Sequence number
+     48 bytes   Previous head
+  1–1,954 bytes Operation and argument
+  3,309 bytes   Signature</pre>
+      <ol>
+        <li>Bound the length. Read just the fixed routing fields. Find the public key in
+          the contact, recompute its ID and check any saved key. Stop on ambiguity,
+          a blocked version or a mismatch.</li>
+        <li>Verify the signature over the history label and the untouched prefix.
+          Labels keep signatures for different purposes separate.</li>
+        <li>Only now decode the number, predecessor, operation and argument. Check that
+          the operation is allowed here. Validate the entire contact before saving any of it.</li>
+      </ol>
+      <p>This still requires a small framing reader and a cryptographic provider before
+        authentication. It keeps a complex operation decoder away from unsigned input.
+        A valid signature cannot make an illegal operation valid.</p>
+      <p>Two signatures over the same input can differ because signing uses fresh randomness.
+        The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/history.md#verify-before-decoding">head covers the signed input</a>.
+        This keeps references stable. Readers also compare the actual authenticated inputs
+        when deciding whether two histories agree.</p>
+    </section>
 
-Head at sequence 2
-z8bN6cI1urYzM77uRKFxzEcEJl9Pb6Krw25GMw-OrTP4qBJe53w7LSpn4Bq5l2Zw</pre>
+    <section>
+      <h2 id="signatures">6. A signature you can check</h2>
+      <p>Alice signs <code id="p2-message">Hello, Keys!</code> followed by a single line feed.
+        That is 13 bytes. The detached signature record includes her public signing key,
+        the identity, the grant she is using, the length and a digest of those exact bytes.
+        Adding a space or changing the line ending changes the result.</p>
+      <p>At sequence 1, her signing key is the owner key. Her authority comes from
+        <code>Create</code>. For the <a href="#one-id">test identity above</a>, the
+        full head she and Bob compare is</p>
+      <p><code id="p2-head">1MWnKEPDykpg1G-VFtRVRC4KCc7STZQwrYaIh5ZTIoSsG93Uz76UKA9BsN2xm6GE</code></p>
+      <details id="example-bytes">
+        <summary>Show the complete public test contact and detached signature</summary>
+        <p>These are public examples. Anyone with the test seed can sign as this owner.
+          Copy each field as a single line. There is no real Alice behind the key.</p>
+        <p><strong>Full contact</strong> · one entry · 5,418 binary bytes</p>
+        <section aria-label="Full contact" tabindex="0"><code id="p2-contact">keys12dryanzatp3p4praw92azn6ks6dpchrzzlx3fmt7em42gkngpszaauj2xykgxzl6z8r0eexft3z55gzsm6x.AsTpmaIDP7DhnZ-I1iZig49oJAVXLKdW24vZYoXETfITgCrd97hzyeXj4j3HZn-f69edENAsDaPhLyAukPft0QV5YAGQdRRSw5HP2MRKPuMNfLZ5z6Lh0Qz0qlC32eZZFax3WjSG29y-3BOwL68nn0vroDOkaiSTJGVNixAHICkcfZZm9wZTB_Be-XD-eoL3W-z21-abhdofCYxkjiUhRjItTLACXpnqFVlG-41TI4mfDiqEGNmhEI6GmbReAvgxMU0D-lK9DPNnM7ZRggHh1BgFB0JsFSYmihQkXTLPreqHMVtOpy3SaWeLdFIlMdwyylb3S8ny06AGHwJOYnJEsuhpZwwQp1dZIai893HxGDJUOM6Jz0tQECx_gcPiHzeaOBIWOxwnNdUCsQwa440XAdXBPpnVeNfFiNE1Y2ywZITMpwS87NxapswJPcdm2eiHTGaPQt8AV5NcdTxcFNj6xDFw3TrRDZgcdWLzlmivRL9CYgMhTeO1Dqj63cqGhr6i5u-x7H-It2gi0j5FVmzLQ0W1CTHtAFYGJZrso0d8-rqYbGqnCdV5bztLPfB17UygTiHPJ3UrYcSqnCpY6Zkw6UBAn_y9B7ZE1QnOSjP_r4EMA7FNFrAysHGm0UYiW0dhWDE-wxgKkE3xpcDjt-9GdHkQ9wq79Ys1XuDMDWGMCvhyBwWgn8vkj0ngL2XFlUDdtqH-ExjwswNgwSBYK7OywVie4ccNITiOvoKZLj31AGKQJUUxldiLqyLdNvpsY2U9vP3EqxZibNwuEzMEKdEiJNvyJkJZEUe6RNht6lU456NuPcu1FGGzn_PjOwJyc398uRxSnzCiU2xs_mUQId4MOwz5tNIl2kp2JPeeAzdBgu_3Iasi-HmhS5Li6aISTh6fea6GfGaK4HjdqJ1eWz5l9Dg4wRV-G20eSlk7a2ldeVRR-60MJsl2C6WSmTHc0u6HY0ArVrAqH06g-vSs_NYoDClv6fu-40B9D4_nroioos4sJOITLn7z79IJ2YxjFQdehxqsGxxqi6wDXCYZDp1qBHKPhUj5tgO4J93zQomieZ6-7IpeS8k1arDS22FRyQ-fRGbBZo5ELLP0-ZqT78W8BCVvpXvGxdcR1texIu0_77J4LqAT98wLftxPbiWLIePe010of4vNI5l9mLR2VA5P1GPo6BF7VPRpT68vRIiRwoX8zZ0wXQFLPZePwk68sS9b4ooX13O2vsVD085qj9LMNrv8vaKxKsLETh51n6EuC_XR8_wTHIFSsW2fMwQFAxmbT4od7hq22bjAuVcbI0f_BINXek7moz-YxZttb1VW-xxPGt4t-YdhrH92pNvihS-qfSAYnCbaM4PvOPVDYpe9GP27UDpummPNQwd2KY2A3-Z41xwDuiqBCFV9ms28RbWAqAC15w-uDmZHgw5tHR4f1tjhZmkF9OdGAHMtPctm5cd8HboQzxKkuhQ8GPnbhLo8NRLs0K7FZv0nm7A8LCTiNRn9ZAJ1EwejtA-usAYibhfLeu0d-nz0OShlp2CAG-fSw98wXcR5076f4J3oeGg4aNOZJe8GzFRZfPtLB5W9vOUbg9XmIb7lOSYTg7Mvp1l-vbe3mlapvM4lA6lur-VPKZDUDetLmw4fhucPg6wlYccctcCAFlBTKvK-t1FaDkKBX2f7LFhjToQ1OcPko3dMJo7DMdpWxEPw52Sx-ONDPH0zvJCq0EqJzyP3PKldy7kQ5vVr7XYdLxlj6RX-ObhbD0i0-9Rv_5C3Bx-py35u4k6aNX2i_Z8lcHC6p2SyzxcXTA4X9qL3pDjkMN_XtNUV02-R7etfBSa1Q1tzni4_gyU5rnwaIGFi8u8q_fXGyYFMiDdTOk92EyVs7gHBE07GCYx1Ug9bQ52E4-SwQmHwBf0r1nN2QlQ83G2q0wCln0gC_ZWMhgM-p4QHWgBW-ukUCZdGVaRYM6PAT9MpND2k5-Wl3J2Db-U-y_MUhlpTVjwKq7G6qinfjd-lANFQa65QaA-PRQIZ-z28RjsquXCB0qeP8yCS090vLGTTXo5wiDP24sAvmIP16OLrO4EbvBn86l_5KnGLyPU2-4rXiHlzHu7WvSKawBAQ5cZlTFfiJ8iXW-_6Pszbrb1D07hFrj0aDOiXoV5sKTVN20A9x_xJ_IGQ7Y7Jbd_Phsy54hb86H1UE_mkfmOkeuFulSm4wqctcMb6Mv9y2uP2gqvs53LhnLWuanrpVF1n0C7zXQOgXAs4SpuS3bZB9yKVi5ViOQ9fa0NpIt6-lLQZxnigp0qroKgENsp7BVMdu1rYK54v-5OtnkcYsOL3s5nRlVweIq6gO3n4lcz5tXzxpZnZQBqjLMDyAf98SBmzGHtGj78zed_fSP8dfLCPwZFpD1vqqIv-Kj05a_nTVA_s88LIOW6My1tHK_Mim5G0-hlKRGx-lRZhIZgz_s_oHhtZ6q9WlVQ7KK7o_sK1Sc3JgTPe76RIyrnkuQTlg2enfM3bLYnL1jVLYHRC3m0ddUNRHL4IQxp06yVMyJtaC9cwBAbv0q5le1ElEzmN9-5wNEucBa7Ov1fys_foeb5Ozj55IHGmuwv-HabOFL-hMsMg1M8TxDr4hFnPDVdTRk7MXVhiGoR9cVXRT1aGmhxcYhfNFO1-zuqkWmgMBd7ySjEsgwv6Ecb85MlcRUoCAAAAAAAAAAFTRk7MXVhiGoR9cVXRT1aGmhxcYhfNFO1-zuqkWmgMBd7ySjEsgwv6Ecb85MlcRUoByxHkTvYNbwLvQ6HzwMy2gkCbtV042CAdc95y-ApNouVbEHD0PqOG9Ei7SuQYQcvgw1UMyFUhIG610PC4jZcPCNVy4w3VUoFzcLCTzyeBgpMKMX3ZT1tbAkO3dBq2DKTtKN1BXzJebSY_NryT9lxlSqCP-tloxQTvGcJxaoRf9-YX7XOO3trTDIUxF2pQvt9hVsvrfMwRdRQ5X8ndKLwWzRfqY-9Bd0f2tdF8lcbiK-cI8vd3HHs61w1wMwxiCQSRdZQ_lpzA8F7-aK3AzWV_gHbY9lZSAj5uHpdOHEUvWqwC0RvmRpjTFVH1bbab6RHT82ed92bNLZB3K_weInziVQe0pvVYbV1luKUDMs3DKlGRFzbev4Ld5V-vRIz4A6USwUFoMO5QDAG1mtedR-r7Lz6Fc9bJU1cEKRgP3pYPFzsM5V7lbPmlG5DZRYkR_8pFiAynrYDMerS_CBqeFQ8isK2W42cBlpfU38UVGrqPdhKYUNHXmiyNaGD4fYqIfoI2jG9AZ6rLeczsC6CFKMwjayzj0OB5KmkBTH2mQ6K_x9ygiiqjnAVZCKWAO1t0Gp31xx4fF1B5zsi_Eg60UlNhVE5DiJHZg4jtdnrknW5ixB_jzCZ1-kkW7h3kH8VAJE9JHr3p0wN1dEL-f5N-TQyghaTRhFHewkMC2ytWvkCIzA0AGVOqcGK5-WdnUKxRTZ-aaFKIGUtkuzIfBube25Ui3USiglfI2wI0KKUPHsdOMLAoZtR8ruxAj0YLhja-un89n5417rEe7ssCIFcHPcZi4E6LgrR95tlOJJrYpCukCSHd8J4XzveCALOjjaKletcmxkWO-7DgM87hKtOzvk0K6kMUO66Ggtroypr0EGf8AJ7O4asZASGzLdL9jsW36bT_RyukBQmTDWbTabZjDs5_miMJyQcOm3zo4wJcwFUxQ51NRjLWWaL41U5p7B0V3rKAQ4vZtG2au_8GYBHpST_fxKANwX2_vJTw-L5N3KF-1lju4gvCaPPHCNWhJtBdg43OCUtgh797xgGaPbTiS2dvHYIkrC2n6SCvkFOXBh8ZVW7fZ4zh5G3MneMo79HyjE0WDEP94Drq4k9tD98C3KLkBiuPnVmFNM8OnguIQuVomTqXyb6ot3ES01AiX0L3dDOQIIRXaIrPWmihOUpHmk-qspPZP6j6P3tQRkVokSC5MEv-9g1IgEE_FD9CPkQF7I7GybfljngfR62lUtNCkEmgGs_Rky7La_GDDt9aWl34E6SWonIoWzAIQCEiSNlc5UYUn-gplMvEiTC-iDsm1JH_9pXfSVCSQVx6lEeERT_ZcLXzofnMSrJwAJ1Yd7DT8p9VAtgDHqyZmfZenJFTEsGcCp9fdHuW7aRBrbMKOnA0e6RWw_61ThddOW5iOd7jkWrdcKgd9dwlI6_iilHE0j4cWKIUK7gFoVX4Bmv64j8wIwkAe_nFJuY7iYzsS9o-m8batiD-UYTLtqGPZKfHjlG9UBRoeRHl3DI_LCi-Ze2vDvOc8ATP8f-5wCSGosV99q8P6N22bL9sMJds6PAf8Hs1Woafuy03yS-lGmHsS0zfVaz9J2SytE8g1tFBEW_nqb2L7uRtEhyDs6zA0YCRcO_os-akodQ8Jbm2MluAOYG0XMhrvq6_9Mu2GclJzoovd8Ssgsc5ueNn7jehWqEkPTodUYZGVB16WaYj0tRfMzDH_H-TB7jC1aF52nm5uGwiK9NWl0JetIirS1WUiYntXZRsWacehra_PxzlAsixbDDCB7oEM5kd3PlM8wA_64MD7IpNNBtlfdgvD3YlF2ebN2XAPb81HfesBpjq0LLCjHqMp439JT16-isdgknZ1P8jTo4z6a9KiaJc2WIFGXgAyfg06lS116qgU9xy-8eFz7V-A0lbnxhsW-t5QhsmKkmnUDQLjnEb-LyL6hgbW_NqGzmseKCIlq_PIweFBjicIaPvYHbhJorF3qfB5ogsyzijimnfJm1Mx4xQdu9lf9aCOeUxeNNr59VtIrU476KeWXIYBcuRf2w0pLvaL3zUNbuVhPxhAUXr4s9Ke1NQOGMQdxEeIpQlPtN317KpIY3mzq9frUWQu8P1Uud7WymZbyAKoDK_ZdqC6OyhBGqeRZM6lVzHWsRVcNn3vFrOMcDwjqyh5Y7It5gBmTZ6QmptUnEdisEhM6w2-mRGRRlxX0wavLc1s4TfS935MbRuT_dTrTU-P9l9BdZkUiqyyEx7_sMR5nLNEfZrT-88cGyBilkRUbD9gXBuNi1zqxuPgjOlLDBR2sJn3di-ERkbmzxadlRR0x4_srC0iFyuSLHRjedVi7MvgqLXn3k0matQL7ddCsAzSm3k7YlKgkBgVX_UY6bMMuR-0iSdxCFKYaebsCjmqGI5hijmO3cmUGiLYkegNc41aLiRa-uEc9oBETxcmY-gATmhzbYFu8QyA8zH0vXQujBHCrhsJTRCC-MNwz0dsX0nkjjBSJkH3OmusLlKxZlSVOj0rHIRhJ5kTWk-zwT5QyBHuYcgYTtQ3t5gDu77z2NwdyI62IpoUGWf_wmIm1FIigMj4x8VZgNycoUtd42w6NSEGMfGtAOUE-YS1R-tw2u2YWr5CiJUpeoLF_DkcHFXGijlBW1Utyxop5N1rYnVzzYssNFzltHynzmzbFGdBQNY4zEzAlixEPP_A2XinSkcTMomgVEXUogTnzxnUA8cL9EoTt9McnocQ2HsN5dbona_5FQg2l5cZUKxm0tRFs9NbrdTTDEfXsA85iGUxVB-uEYbi9OrWAINubunfOFh414NrNohX5S1WFgfM_T2e9UIL720KxzL7rDd7pOWKrbNMCCRWmQLPc_xv6LEuF7TbTzb9F2AiLQg8URL5ISqrY0F6SwC0XOMSOugc0nNjgUVf6bCxxEJwlEnb5aLIREBcRAi7RmU2ZuPA08VYsrhUtNPKzpi6K4Yqmxeoy7KLti31NJtMjLDhOUc5ImlirrG8QlcZTcsGHjgC1DFZoA_XT7bpPajtEljOa8pqMYbb60QiVyq8bZod8WhHGbCqz1nZXOIWhJwY6mi-QH1ueKgSCjTxLB6k2VZeT2Ud4_eqaiiF_Uwr_TZkRIP4O_iMaXbKqKEfOptx2suTASDGWxhAiygcJjR1QI1acNXFCKnXSa-fxL5B06YL-jjZm1JYKeaF1HNTmDCV4IOh4f0eM_I6ZMLzN7MpwyvZWZFc6gRcSNFmFay9bRjZLuQMClS5szhKbhwsSUqoPqPYMulmFQur9nrNZloKOXVa-NKOuCj1rkiTDofq5YWVtNhTL8Ow3ZRxb11uXRtRtGM6QlEh0E_5H081XMVgzGhzTQehSYnDt5EzcCFtlrquAi2V6HuVzmxcUKvTAoBOd0rhoHXUSvphrhcLrV0TwRvc4EnzeT189kSHruwjFZXADchycdT8oCdSo8zN4upbOMYNleD2_KXum8bpmfBfLm70jlCUXJ9-tpLCph1htcMEdwPyQUtc61BUyWbiUyy6KgkQfonQBT8DW1WhxcBeoQCDRLjYwfCqLyT9EW-7L5ln3s_52nVee4wIOAOz1zvfepgDjpqfllcCYTVKFiMWJ4zcqCcuqhkzU_zC2pKTDtTnuM080hy40qvf4fkVvp_PYIQjvO87Vqpjkpj9O_6zclcGvSyu7oqmv2jb8eM89w16ephUhcIR9fnVHbYvZ8CZlBX8XX8OcxuGgz7_xAGwm2bYpo0QtkcAHPoRtJWyQxtnBl5WL9Wu4hzg0Y13s5KMReGxSbH2JCY1M9Fx8YyI8n9nPf7BQnYHpKdNEnCZ1yzHA1aATjYnAuS0k5Sf5hF0B6Lln1hOW0RSr84Rjtj1SlSxmqvva_9gZENikd3yiDY0HcMxbpaDiCzpuPSQuitWMJW-BZMxXlElQm_F6FXchNGGNlLWXL5NOMfebvb85m40eS2zYON6-5m09TKOv3HMdyLGedeaRKnM9CbIKmb461wG9H6F27gUBN9wDcjevwmBjM-lSJ9tOZMQmHT9PmN1PR1TtIbVPL7_wPhpZ2fTIDgvEgO0t-b_UYYjGci8RB3aNfmgwiWSgYmzB70VloL1SazF-hYuNOOIoZ91eXcBnRFzh97QvhtnLzFVXmg3XFzPDoVhb1F2IXaE_0nAzIBzIYC6KIAyDKliwEeIETrPOnMXiyVzSCUAZ0z4g0eEbU6xo3NCOFCevyHZUlJ67UqCGbZSU0AvJngvkJLsPmPwGUerkEiaLdufbvRA_PygxDNnkZ80dWzkZP9yYk3XWP_OZFC16A9SnyFASedZO6qhse0hRwL9ErADeuvMSUD5ZSFWntx2EucffukLvV2hkQrMzReau8lanyDmZyhr9oaPY6gCJUVXH-i2BAoKjxRZ2xytL2-8wAAAAAAAAAAAAAAAAAAAAAABg8TFRom</code></section>
+        <p><strong>Detached signature</strong> · 5,512 binary bytes</p>
+        <section aria-label="Detached signature" tabindex="0"><code id="p2-signature">keys.pub/2/signature ioe8dGYKr1CGgj5U533jMPOziT2QUN81RfA9hBYTJtO3-Z8mhQ4TZbnhiZJz7MASAgLE6ZmiAz-w4Z2fiNYmYoOPaCQFVyynVtuL2WKFxE3yE4Aq3fe4c8nl4-I9x2Z_n-vXnRDQLA2j4S8gLpD37dEFeWABkHUUUsORz9jESj7jDXy2ec-i4dEM9KpQt9nmWRWsd1o0htvcvtwTsC-vJ59L66AzpGokkyRlTYsQByApHH2WZvcGUwfwXvlw_nqC91vs9tfmm4XaHwmMZI4lIUYyLUywAl6Z6hVZRvuNUyOJnw4qhBjZoRCOhpm0XgL4MTFNA_pSvQzzZzO2UYIB4dQYBQdCbBUmJooUJF0yz63qhzFbTqct0mlni3RSJTHcMspW90vJ8tOgBh8CTmJyRLLoaWcMEKdXWSGovPdx8RgyVDjOic9LUBAsf4HD4h83mjgSFjscJzXVArEMGuONFwHVwT6Z1XjXxYjRNWNssGSEzKcEvOzcWqbMCT3HZtnoh0xmj0LfAFeTXHU8XBTY-sQxcN060Q2YHHVi85Zor0S_QmIDIU3jtQ6o-t3Khoa-oubvsex_iLdoItI-RVZsy0NFtQkx7QBWBiWa7KNHfPq6mGxqpwnVeW87Sz3wde1MoE4hzyd1K2HEqpwqWOmZMOlAQJ_8vQe2RNUJzkoz_6-BDAOxTRawMrBxptFGIltHYVgxPsMYCpBN8aXA47fvRnR5EPcKu_WLNV7gzA1hjAr4cgcFoJ_L5I9J4C9lxZVA3bah_hMY8LMDYMEgWCuzssFYnuHHDSE4jr6CmS499QBikCVFMZXYi6si3Tb6bGNlPbz9xKsWYmzcLhMzBCnRIiTb8iZCWRFHukTYbepVOOejbj3LtRRhs5_z4zsCcnN_fLkcUp8wolNsbP5lECHeDDsM-bTSJdpKdiT3ngM3QYLv9yGrIvh5oUuS4umiEk4en3muhnxmiuB43aidXls-ZfQ4OMEVfhttHkpZO2tpXXlUUfutDCbJdgulkpkx3NLuh2NAK1awKh9OoPr0rPzWKAwpb-n7vuNAfQ-P566IqKLOLCTiEy5-8-_SCdmMYxUHXocarBscaousA1wmGQ6dagRyj4VI-bYDuCfd80KJonmevuyKXkvJNWqw0tthUckPn0RmwWaORCyz9Pmak-_FvAQlb6V7xsXXEdbXsSLtP--yeC6gE_fMC37cT24liyHj3tNdKH-LzSOZfZi0dlQOT9Rj6OgRe1T0aU-vL0SIkcKF_M2dMF0BSz2Xj8JOvLEvW-KKF9dztr7FQ9POao_SzDa7_L2isSrCxE4edZ-hLgv10fP8ExyBUrFtnzMEBQMZm0-KHe4attm4wLlXGyNH_wSDV3pO5qM_mMWbbW9VVvscTxreLfmHYax_dqTb4oUvqn0gGJwm2jOD7zj1Q2KXvRj9u1A6bppjzUMHdimNgN_meNccA7oqgQhVfZrNvEW1gKgAtecPrg5mR4MObR0eH9bY4WZpBfTnRgBzLT3LZuXHfB26EM8SpLoUPBj524S6PDUS7NCuxWb9J5uwPCwk4jUZ_WQCdRMHo7QPrrAGIm4Xy3rtHfp89DkoZadggBvn0sPfMF3EedO-n-Cd6HhoOGjTmSXvBsxUWXz7SweVvbzlG4PV5iG-5TkmE4OzL6dZfr23t5pWqbzOJQOpbq_lTymQ1A3rS5sOH4bnD4OsJWHHHLXAgBZQUyryvrdRWg5CgV9n-yxYY06ENTnD5KN3TCaOwzHaVsRD8OdksfjjQzx9M7yQqtBKic8j9zypXcu5EOb1a-12HS8ZY-kV_jm4Ww9ItPvUb_-Qtwcfqct-buJOmjV9ov2fJXBwuqdkss8XF0wOF_ai96Q45DDf17TVFdNvke3rXwUmtUNbc54uP4MlOa58GiBhYvLvKv31xsmBTIg3UzpPdhMlbO4BwRNOxgmMdVIPW0OdhOPksEJh8AX9K9ZzdkJUPNxtqtMApZ9IAv2VjIYDPqeEB1oAVvrpFAmXRlWkWDOjwE_TKTQ9pOflpdydg2_lPsvzFIZaU1Y8Cquxuqop343fpQDRUGuuUGgPj0UCGfs9vEY7KrlwgdKnj_MgktPdLyxk016OcIgz9uLAL5iD9eji6zuBG7wZ_Opf-Spxi8j1NvuK14h5cx7u1r0imsAQEOXGZUxX4ifIl1vv-j7M2629Q9O4Ra49Ggzol6FebCk1TdtAPcf8SfyBkO2OyW3fz4bMueIW_Oh9VBP5pH5jpHrhbpUpuMKnLXDG-jL_ctrj9oKr7Ody4Zy1rmp66VRdZ9Au810DoFwLOEqbkt22QfcilYuVYjkPX2tDaSLevpS0GcZ4oKdKq6CoBDbKewVTHbta2CueL_uTrZ5HGLDi97OZ0ZVcHiKuoDt5-JXM-bV88aWZ2UAaoyzA8gH_fEgZsxh7Ro-_M3nf30j_HXywj8GRaQ9b6qiL_io9OWv501QP7PPCyDlujMtbRyvzIpuRtPoZSkRsfpUWYSGYM_7P6B4bWeqvVpVUOyiu6P7CtUnNyYEz3u-kSMq55LkE5YNnp3zN2y2Jy9Y1S2B0Qt5tHXVDURy-CEMadOslTMibWgvXMAQG79KuZXtRJRM5jffucDRLnAWuzr9X8rP36Hm-Ts4-eSBxprsL_h2mzhS_oTLDINTPE8Q6-IRZz1NGTsxdWGIahH1xVdFPVoaaHFxiF80U7X7O6qRaaAwF3vJKMSyDC_oRxvzkyVxFStTFpyhDw8pKYNRvlRbUVUQuCgnO0k2UMK2GiIeWUyKErBvd1M--lCgPQbDdsZuhhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVXo8bRthuk2Dkiia2tCwpqH-AwFRjDq87lFLrDXbOFGHNwTIXJpKXs7Wqn1iSIAU55mvinSG-otflO_DJtjSljDOF5IlIUsQDW_pHEgTyHUuZNSjmft_b8ueH_qgje58qoXrdSlwhx584EB37UnQ9t7jNI3TcpY3zK4REg4DnCp-c8ALBj9fZxtvg88XGNqA3ZIRO0K7K4xL0jvQjg9DW9_RG7a32wSvKPclqAn4ogYd3isOpkAa7YLtskKXC951-JPyOGQ2mjHfivv4-jWWxW22s9XCjZl-oi9Tm0VXxcAEbty77_ZMdiIFqT-p6AvERufLAMfyDkiHlifrOc03eAKrhUPr8JPArWWBnUguEXxYoP1iWfBxvz675wygMKBJXbPLN1uSyXf06u_j9RtVLrsSMYjVg3ewB9dvyVf-V03fFjn_tIDE7C3ALCOTIf1urLChj7v04-d77iyjGEN4i1_ZkqdBhMYU7jgyezoRq-OBF7bSmgdccYcpVL_HdbGRgRuZwdnHkcpVBNu21-6y-DGj7PkcHKxAJ7mwfK1pFuSX6wsINRgtB7HHzdkyRTXHVvY7BFzp3v89KkyW3oys-gnEBL9qhDM9Tp6YZbVKRX6OzeaeOQusAs3FXhMg54RPrWtBwC4PY0Rh3v7qvCtm7ZkJwheC52jaVPyw0FcyP5FONUMyHPUeU_maocdYuinzQiwJypVa5duzBvkZPSBnRyM2msfT0M2bvanLN_0KZo6EP0pmfBo9XcReXitFzeVOTVCaER19eLyhR3aKumjndSBxn4kcNNkGBsbz_hGWaIMMwrbebO--zL2NAkV4CUYT7HpjFUMpcVFU_sisuTjHxmyMKZsddhw8d3qInZ5HeEkdDBdWzyZroVSqtIc0rEJRY1CUBHdu2tchJhPhFBrWqgmBlIu5W22t0n_AHaOV8r5oNAXhkPl1DpJRFDtZ-7dkF0x7emsaJ5Xyp3hVG2sOOy9A4Mgfe-HtJQuNnDyoHP-ZMsjBfZe1Ge5HLn_ZuRjiA5P_G_AmfNDR-VuNTlUwtqvX_-P8hy4A9bp40zazWFJjVloswp-hsqhZ4ulfwB4NSdNR0GHqEjidn_gkGZO7CRzq9ssQRIKMG8aW88JKgAo0R97btX0Gd1AeOYqoyfDzCP3ABtQ9SbANT7wr_azQHvXa24dFF_ulRs2uNaasK7AhX--0IiscZUCU2fEMDWiAs1kweyHLm32Km2u8lp4X_ofOKg2Op__TULz7r6lLOIe9sE5tA5Tu1zFWNrGetQ5Cs8L8TgZK3pCmiQhI9gwdya0N4HpCgAQWBd79LyscPd2Rj-vN2_iaCORQ3PSIpEeD-vZaAcMG234d_qC_JWqUnloaFaHj4zEiw02wobt9HquntuBdhxQ4lavo9QQKWmN4_ZVsq1NQL3L3vte554B6QddvEwVvPzJPAFupT1qz6F6qUrT43Rrwfj3lgFERQBH18PA5lK9wctO9zeG0D3InVo7O2YZkCxRqWvqFKWMmCUFsxYvIG980rG2EKCzqDYSmiMs444Ih8Dgd9wCRNPbCuOP5eNtoFExmCDu3bGLwVKaGcxuafSi1BWI6FRp9gXovbG76xC6VArzdGZx-nCnboO8PuagqbgZEaLzswtxvG6f8F23miatCe7Is2iDSvDbbsfMnGBtpavfYD9zmxzPkIiS_QJS47r1N9W3Nx1ntqbOAJSu3pYvGepha8yyUSAfuLrKJQqUOfrRK3AN93OJ5H-jSlyD9XdXwxa7nXa_Uc5SOCkIEPu6yzB_CpKcSIgMQYIVaM47ze7CATNO6-cZYLwgouPQDwZXMJ9AkVU5DEd-xba9i8_lEjLisccbeXNe_GaUrZ58I2mTqtS28nwl5O2PCM_HTfMtaApz2CIP4uS2b3mZgYfXjKmH9wuYVIJQ0fe0I1DpZXI3BxB3-_cMmuw1wFMxid_JHzTymHj9eaZLYa0IEvhOW8L9_sFbcpNA9aL45gsC2MBixgx_GCfCFOwv3xG-z_PY5krIDu9RBE-gFOBj436VuDH8E9C2KF4K9pzm0or1r_CefaUZ4TaW1xGzukc5LgNonu-bL9i_ibuYgVW9lqRwegLYEMCCjxTsKqiz2JM9mstFZ4JHcBh-Gs4Ap_8etSQN4MXlI00uuPENPeZwynuzRgKLHjwaFR_AzNXZ_eoGGRpU6_3fESQ4Sqj-HracgXNz3OHTy8xGDNOFV85cTI5zeh3uBmhm5S2aj19qel9Qgpb4H7DYAF6YNy0jiG_KZlD-VME4LvU-cAoGbIXONbR-15WikXItd7OpcRJCpuK3JwNAqOTRc42W3Slj-4q5TweMPtWcuzJjedJzmpvm50_gDJZZQ8NEbswHZYKAZcdi9rfEzozNOmrhZ6_uEwPPx1n3Bim53FBfY_1lTjaCOJAotT1dZyzSS1t5ZaBThsseG_QtmP4SnqY39UJyvNHH8QvL9ZDlDyt3XJz9J-Fh_aJvCzIRzDxCsmXATHRiHeN8ssjelwaTrzbU6fwe2k2ZldAkXGfJPJCSzI0GjTCALUgmypi8ZGDu3WxIHhVrtBm1dtzQEU2UCwaZu24DQhJ41esBIW4g5VR5JCd4OxduVOZSl3KvJPTKTTvTZpNoGHP53jnoZIwX6JlQlC2uYG6NLLGWkSQskGk6-7wHoD-DvzXEr4NXswRtTk9pFeQUjvsnhoJ8aUR-dxPDw2XKl1oQGvfPSPi5XPp0x1NpJnzgGOgsr15NStJfiUAnsNrVysZ97HM1N8Zq0G4iWiK8n6EXEh3wZ_8fivrpXihuS0Bh3uU2diTLdaSqd6Y9h5zINHfveHJJPlIXJhI8dF2aPnW2QcTuJ_zA_trIefcN9DPoU2osHQIsX0q3-PzCPMWqH3bryGWxLfq6kVvYHXefcFAcOK1wpdXiShYXU4INivop_FuMIaRnjX-Tfec9hmFIn56mvm3FFDRUiuxD1DNu74QGmKmZVBdcz3jVVu6tyuX4i7lcSNlWbRM1A4JNhVTSD5tJSqmLQT9FMm8KRsoMaWxN9ctSC7CjEju7wx1Dk99zk3iHIOrtg30ZeCc7zDA4jlCnWQj5WD0k1koSE1DXg5ewCjwAD7wOh58BudAA-0jx16Uvy9qLwMD6E6vO9Yz-4UB8Q0IMMiYJur5IqEghakiyVamhqupFGqZUzXFIi-rc3WmpQBmhwBcSmurW7P3ZtgrDB92sJTcKsRq5hj4u3ZauMgVPiklL5uS80byQRAshf7iNBXp-mmER_Cz6NIvpZY1okKRJLor3APIr-mJmB6A-cgjuNw_Yx0oXLhTJ_C_ZCRK4tQV-M0xmHjgKXseVXbXvV315-4pz3TEQkHHEC5yhwD1Ht8ExemIvJ0-950ttghP0-TSfrqhqVC-eomTx2wK32KukBRkvtopgq_OAWodtBMB4Yx1z7UFdQAIS9V_Xh1jkeBsxJ7ddkS6pq48l8oy9ou-6eIh_GsrSs3od2gQuecFGE3Qt5FzsupXCSl7zW0sMB0p7OVhCz7gXZVM1jIwJXAUaaEHoblsjg0xFf0PKbbPrgTyMo48T9m7EzaQpZeif4hnm9mcCcepbixOXQLc6hNMwObMk3sEg2nyOAcvmriWCTQqvbvUB6QD2NMzF7UNa2dTqXWQt-MfHs4iOvW8sEP8hT8bz4aeH7xOohr8u6G1ciVG1Zf08xOGsP1kzWZo2zdh_6BAx00GRYdjUyw2gw50k_GC223dEgGCt4Y7xe2yBpM1rqQoblD4EkxdXBtDUlrf3nP2nvfQWnEtaaXru9xTOnRWPHWRxGTM4wiUiNnYlDMCCDUFm8LZ05TNPVV2WSBD6Yk1zjWlpjLMavFnGit3dAOiBQA2F5qsPNwAuax7ibaIHmQrGsSB8WAIVYk1YcQuV5XO2WX49ZrAtNeXlpcsKrb95la1xvaMUdqap0abZF11OgfmkgsDAODazk3W3MzIXjSUhUi-9cnReUBGe4qxFegutcs2yR7rv0wTDxUb_7_eYDJUokqCjlfb73uWXX7ITur_y9zNY6vXxoBIMMnawqdmM25P6uFajovTeMaOp3-GfdpenyA4WXPNPRu8IfqPhltb8OsRmr-baZBWy3ks0fTc-hC4ELdqoSXy9DuaAkLDgrSbVkHXfWqVFw8nst7u4HO8PtZ6JZq-pycKigNsVkhh7fFC9TUiEenbyzYwb_J1Kb2WFbuhdclSBl6rrM7356bqiA6j0kRCv82PslM9Hr6xvGORQmRc4Ehif17i-Fnolwozieo3O6LKC3rhsaaqSHN7AbkNz03AnDC-lC6-s_6tCR7KHvIAP6JV5AweT5axEX7Y-fudugCYHPMKujswL6ZwDVQq9OmfZri5rP__EZQ8ZpTpdkxSzmboSDOfKa1IHu9V3T9gpBxpvlOAYyNjg5Q8_QFPn7x9zgpzK9lNrdnyrFDc9VXLYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUKEBYbIQ</code></section>
       </details>
-      <h3 id="fingerprints">Should every rotation create a new identity?</h3>
-      <p>Suppose Alice reads the same 88 characters to Bob before and after she changes laptops.
-        Those characters alone cannot tell his Mac which key to use. The signed history supplies
-        the missing information. It gives Bob three separate
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md#what-a-fingerprint-identifies">comparisons</a>.</p>
-      <ul>
-        <li><strong>Same owner?</strong> Compare the identity fingerprint and exact owner public
-          key. A different owner key or protocol profile requires a new identity.</li>
-        <li><strong>Same authorized signer?</strong> Compare the fingerprint of the record that
-          authorized signing. This <em>working epoch</em> starts at creation. Installing or
-          rotating working keys changes it and requires a new comparison.</li>
-        <li><strong>Same history?</strong> Compare the sequence and latest head. Even a public
-          claim advances the head while the working keys stay the same.</li>
-      </ul>
-      <p>Why fingerprint the signed record instead of the signature? Alice can sign identical
-        bytes twice and get different valid signatures. Fingerprinting the verified record gives
-        Bob the same result both times. Neither fingerprint contains the keys needed to verify it.</p>
-      <p>Giving Alice a new identity for every replacement would make each ID describe just one
-        pair. She would have to reissue public claims and ask people to recognize a new contact
-        every time. A group that named her original ID as an administrator would need a new
-        founding policy to name the replacement. Keeping the owner ID preserves those links.
-        The old keys stop working for new sends. Whether a conversation can continue depends on
-        <a href="#rotation">what happened to the device</a>.</p>
-
-      <h3>What if two histories disagree?</h3>
-      <p>Two different, valid second events are more serious. They tell Bob that the same owner
-        authorized competing histories. An old backup could have produced the second change.
-        Either way, adding more events to one branch cannot settle which represents Alice’s wishes.
-        Bob keeps both as evidence and freezes the identity.</p>
-      <p>To limit this risk, one device records the exact change before signing and resumes that
-        same operation after a crash. A restored copy must establish that it has the latest record
-        before it can write. The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md#3-state-transitions-and-recovery">history rules</a>
-        allow 1,024 events. They reserve room to withdraw every open claim and retire the
-        identity. This bounds the work of a complete offline check.</p>
-    </section>
-
-    <section>
-      <h2 id="verification">5. Verification order</h2>
-      <p>The <a href="/v1/#verification">Protocol 1 sigchain format</a>
-        placed an 88-character Base64 signature inside compact JSON. The <a href="https://keys.pub/docs/specs/sigchain.html#verifying-the-signature">published recipe</a> removed
-        bytes <code>[9:97]</code> to reconstruct what was signed. The
-        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/statement.go#L205-L248">Go reader</a> also decoded the JSON to locate
-        the key, checked that the signature matched the field and verified the exact serialization.</p>
-      <p>That comparison had a purpose. Two JSON documents can mean the same thing yet contain
-        different bytes. The difficulty was that the position depended on a particular spelling
-        and field order, and a general-purpose decoder handled unverified claims. Moving a JSON
-        key to the front would still leave the reader responsible for its syntax.</p>
-
-      <h3>What the new reader sees</h3>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md#2-verify-before-decoding">binary history frame</a> puts
-        the 48-byte owner ID and one-byte version first. A 2,420-byte signature ends the
-        frame. The body can stay opaque until the check succeeds. Here a vertical bar joins
-        adjacent byte strings.</p>
-      <pre>prefix = ID | version | body
-frame  = prefix | signature</pre>
-      <ol>
-        <li>Accept only 5,054, 2,574 or 2,526 bytes. Check the ID and version
-          <code>01</code>. Recompute the ID from the candidate owner key and compare the entire
-          public key with any existing pin.</li>
-        <li>Split off the final signature. Verify the history label and the original prefix
-          together. Keep those bytes immutable throughout the check.</li>
-        <li>Only then read the sequence, predecessor, operation and its arguments. Check the
-          transition against the saved history before changing any state.</li>
-      </ol>
-      <p>The history label is <code>keys.pub/history</code> followed by a zero byte. It keeps
-        the signed event distinct from a signed document. The head hashes
-        the authenticated prefix with its own label. A fresh randomized signature on identical
-        event bytes therefore produces the same head. The original signature must still verify.</p>
-      <p>This rule has a precise scope. The reader must inspect lengths, versions and candidate
-        keys. An encrypted file needs a bounded header reader. The chat protocol has its own
-        decoder. None of these steps should display an unverified sender, interpret a message as
-        a command or commit a change to a contact.</p>
-    </section>
-
-    <section>
-      <h2 id="claims">6. Public claims</h2>
-      <p>Alice wants visitors to her GitHub profile to find her Protocol 2 identity. She can put a
-        signed statement in a public Gist and link to it. Bob can start with just that link.
-        Neither person needs working keys for this. His app can answer three questions separately.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/conformance/README.md#start-with-one-signature">reproducible example</a>
+        includes the original bytes and an offline Rust check. Continue the example past
+        the first signature and Bob’s answer gets more interesting.</p>
       <table>
-        <caption>What Bob knows after opening a public claim</caption>
-        <thead><tr><th scope="col">Question</th><th scope="col">Evidence Bob needs</th></tr></thead>
+        <caption>Bob checks the same document at three points in Alice’s history</caption>
+        <thead><tr><th scope="col">What Bob knows</th><th scope="col">Owner signature</th><th scope="col">Mac signature</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Did this key sign the link?</th><td>The signed history and the matching account and post details. Bob can check these offline.</td></tr>
-          <tr><th scope="row">Did the site serve it under this account?</th><td>A direct check of the public resource, the account reported by the site and the contents at a recorded time.</td></tr>
-          <tr><th scope="row">Is this Alice?</th><td>Bob’s independent comparison with Alice. A site match cannot authorize a recipient, a group member or a replacement key.</td></tr>
+          <tr><th scope="row">Only Create</th><td>Authorized</td><td>No grant known</td></tr>
+          <tr><th scope="row">Mac enrolled for documents and chat</th><td>Historical only</td><td>Authorized</td></tr>
+          <tr><th scope="row">Mac withdrawn</th><td>Historical only</td><td>Historical only</td></tr>
         </tbody>
       </table>
-
-      <h3>Why create the post first?</h3>
-      <p>Suppose someone copies Alice’s exact text into a different Gist. The signature will
-        still verify. Bob needs to know <em>where</em> Alice meant that text to appear. So Alice
-        creates the destination before she signs anything.</p>
-      <ol>
-        <li>In GitHub’s own interface, Alice creates a public Gist with one file called
-          <code>keys-pub.txt</code>. A line of temporary text is enough to obtain the Gist ID.</li>
-        <li>She checks the Gist ID, GitHub login, numeric account ID and her own identity ID.
-          Her owner key signs a <em>Claim</em> in the same history used for rotations.</li>
-        <li>She replaces the temporary line with the
-          <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/claims.md#public-post">public proof</a> and checks the public result.
-          The line carries her ID with keys and the details needed to check this particular claim.
-          Her client never needs her GitHub password or a posting token.</li>
-      </ol>
-      <p>Bob asks to check the Gist. The app reads the
-        <a href="https://docs.github.com/en/rest/gists/gists#get-a-gist">GitHub API</a> directly.
-        It checks the Gist’s owner, public visibility, file and exact post ID. A copy elsewhere
-        fails the location check. A renamed account needs a new claim. If someone else later
-        gets Alice’s former login, their numeric account ID differs.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/claims.md#check-a-site">other supported locations</a> are a
-        <a href="https://docs.gitlab.com/user/snippets/#snippet-visibility">public personal GitLab snippet</a>
-        and <code>/keys-pub-claim.txt</code> on an exact HTTPS host. For GitLab the account
-        number, username and snippet must agree. For a website the claim concerns the ability
-        to publish at that path. A site operator or anyone with access to the account might also
-        be able to post there. The check depends on the site and HTTPS.</p>
-
-      <h3>What does a contact file reveal?</h3>
-      <p>Alice may want to share a GitHub account with Bob without giving him a list of her
-        other accounts. Each Claim stores one 48-byte <em>commitment</em>. Think of this as a
-        fingerprint of the exact details mixed with a fresh random value. The public post supplies
-        those details and that value, called the <em>opening</em>. The other openings stay out of
-        the contact file. This makes undisclosed usernames hard to guess from it.</p>
-      <p>Bob’s app checks the signed history first. It recomputes the commitment from the raw
-        opening and the verified identity before reading the account fields. One signature covers
-        the link and its place in the history. Anyone can see that claims were made or withdrawn.
-        Two public posts with the same identity ID are easy to connect. A public copy can outlive the
-        site, and the site can learn when Bob checks it. Importing a contact makes no requests.</p>
-
-      <h3 id="withdrawal">Alice loses access to GitHub</h3>
-      <p>Alice can still sign <em>RevokeClaim</em> offline. It identifies the exact commitment.
-        She sends Bob an updated contact file. His Mac now shows the withdrawal even if the
-        original Gist remains online. A saved copy of the Gist cannot undo that decision. A new
-        claim at the same address needs a fresh commitment and signature.</p>
-      <p>Deleting a Gist has a different effect. Bob can report a missing post. A timeout leaves
-        him unable to check. Neither event says that Alice signed a withdrawal. If Bob never
-        receives the newer history, he can miss it indefinitely. When the result matters he
-        should compare the latest checkpoint with Alice. The protocol sets no deadline for
-        reconnecting and gives no server the final say.</p>
+      <p>Both signatures still pass the mathematical check. “Historical only” means this
+        key once had authority. Nothing here proves <em>when</em> it signed. Bob’s screen
+        should show the <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/messages.md#signed-content">signature result</a>,
+        the grant, its current status and how he knows the owner separately.</p>
     </section>
 
     <section>
-      <h2 id="profile">7. Cryptographic choices</h2>
-      <p>A <em>profile</em> fixes the algorithms, byte layouts, labels and acceptance rules for
-        one version. Both people can know what a file means without negotiating a list of options.
-        An unsupported profile stops the operation. A damaged object never triggers a retry with
-        a different algorithm.</p>
-
-      <h3>Signatures and fingerprints</h3>
-      <p>The owner and any additional signing keys use ML-DSA-44.
-        <a href="https://csrc.nist.gov/pubs/fips/204/final">NIST FIPS 204</a> defines this
-        post-quantum signature scheme. A public key takes 1,312 bytes and a signature takes 2,420.
-        ML-DSA-65 offers a higher security category, 3 in place of 2, at 1,952 and 3,309 bytes
-        respectively. Those differences recur in every contact and across a large group tree.</p>
-      <p>The draft chooses the smaller parameter set throughout. It requires a generator providing
-        at least 192 bits of security strength for each fresh 32-byte signing seed to support
-        the category 2 claim. The length of a seed alone says little about the randomness used to
-        produce it.</p>
-      <p>Protocol 2 uses all 48 bytes of SHA-384 for fingerprints.
-        <a href="https://csrc.nist.gov/projects/hash-functions">NIST lists 192 bits of collision
-        resistance</a> for the full digest. Truncating to 32 bytes would shorten the printed ID
-        from 88 to 63 characters and reduce the generic collision margin to 128 bits. Keeping the
-        full result avoids a second digest convention. It leaves the signature category unchanged.</p>
-
-      <h3>Getting a secret to another person</h3>
-      <p>Alice can generate a random file key herself. Getting it to Bob without revealing it to
-        the carrier is a separate job. <a href="https://www.rfc-editor.org/rfc/rfc9180.html#section-6.1">Hybrid
-        Public Key Encryption (HPKE)</a> supplies three parts for that job.</p>
+      <h2 id="claims">7. What a GitHub claim proves</h2>
+      <p>Suppose Bob finds a GitHub account named Alice. He wants to know whether its owner
+        has associated it with the key he already knows. Alice can do this with her original
+        signing key. She needs no device grant, special registry or keys.pub account.</p>
       <ol>
-        <li><strong>Establish a shared secret.</strong> The
-          <a href="https://www.ietf.org/archive/id/draft-irtf-cfrg-concrete-hybrid-kems-04.html#section-4.2">X-Wing construction</a>
-          combines the post-quantum <a href="https://csrc.nist.gov/pubs/fips/203/final">ML-KEM-768</a>
-          with the classical X25519. This keeps both contributions at the cost of larger public
-          keys and more implementation work.</li>
-        <li><strong>Derive keys.</strong> HKDF-SHA384 turns the shared secret and its context
-          into the key material HPKE needs for this operation.</li>
-        <li><strong>Protect the bytes.</strong> ChaCha20-Poly1305 encrypts the file key and
-          authenticates it together with the associated header data.</li>
+        <li><strong>Choose a place.</strong> Alice creates a public Gist with one file,
+          <code>keys-pub.txt</code>. Now she knows the Gist ID as well as the account’s
+          numeric ID and login.</li>
+        <li><strong>Sign the association.</strong> Alice combines those exact details with
+          a fresh random value. She signs a <em>commitment</em> in her history. The
+          commitment is a digest that can be checked later by revealing those inputs,
+          called the <em>opening</em>.</li>
+        <li><strong>Publish.</strong> She replaces the file with a line containing
+          <code>keys.pub/2/claim</code>, her full contact and the opening. This publishes
+          her current signed history, including other grants visible in it.</li>
+        <li><strong>Check.</strong> Bob can check the signed association from a copy.
+          When he asks for a live check, his client reads the
+          <a href="https://docs.github.com/en/rest/gists/gists#get-a-gist">public Gist</a>
+          and verifies the account, location and file directly. Copying the post to another
+          account or Gist fails the location check.</li>
       </ol>
-      <p>The draft reuses this HPKE combination in chat and Archive. Each has independent keys,
-        randomness and context. Sharing code reduces the number of combinations to test. The
-        internal SHA-3 and SHAKE steps of the selected primitives stay exactly as specified.</p>
-
-      <h3>Which parts are settled?</h3>
-      <p>The chat protocol is <a href="https://www.rfc-editor.org/rfc/rfc9420.html">Messaging Layer
-        Security (MLS) 1.0</a>. The design pins the proposals in
-        <a href="https://datatracker.ietf.org/doc/html/draft-ietf-mls-pq-ciphersuites-09#section-2.9">MLS
-        post-quantum draft 09</a> and <a href="https://www.ietf.org/archive/id/draft-ietf-hpke-pq-05.html#section-4">HPKE
-        draft 05</a>. The proposed number <code>0x0020</code> identifies the whole MLS suite,
-        including its signature and hash choices. An Archive uses just its HPKE components.</p>
-      <p>The pinned proposals need review before release. The separate
-        <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-17.1">MLS implementation
-        requirement</a> for classical suite <code>0x0001</code> still applies to a conforming
-        provider. Protocol 2 never selects it for traffic in this profile.</p>
+      <p>Bob sees three answers. Did this key sign the claim? Did this site serve it when
+        checked? Has Bob independently compared this key with Alice? A site can be wrong
+        or compromised. An offline reader can report a past observation but cannot
+        claim to have checked the site just now.</p>
+      <h3 id="withdrawal">If Alice loses the account</h3>
+      <p>She signs a withdrawal naming the commitment and shares her updated contact.
+        She can do this without logging into GitHub or recovering the opening. Once Bob
+        sees it, a surviving copy of the Gist cannot revive the claim. Deleting a post
+        by itself leaves the signed history unchanged. Someone with only an old copy
+        can miss a withdrawal indefinitely.</p>
+      <p>The same <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/claims.md">claim rules</a> cover a public personal
+        <a href="https://docs.gitlab.com/api/snippets/">GitLab snippet</a> and
+        <code>/keys-pub-claim.txt</code> on an exact HTTPS host. A new kind of site
+        needs precise rules for what counts as control. Imported text never tells a
+        client to fetch an arbitrary URL.</p>
     </section>
 
     <section>
-      <h2 id="signatures">8. Signing a document</h2>
-      <p>Bob receives two copies of a contract with identical filenames. Alice sends him a
-        detached signature. Bob verifies each copy against the same signature. Only the copy with
-        the exact signed bytes passes. A change as small as replacing a line ending changes the
-        fingerprint. Text uses the original UTF-8 bytes without normalization.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/messages.md#signed-content">signature record</a> is 3,982 bytes.
-        Alice can send it separately or append it to the document. It carries the public signing
-        key, the identity it claims, the history head that authorized the key, the intended use,
-        the length and the document hash. The signature authenticates those fields. The reader
-        checks the signing key ID, version and signature before acting on the claims.</p>
-      <p>Alice can sign this way with her first key. Once she adds working keys, only her
-        content signer can sign new documents. Bob can still check the original signature
-        against the earlier history. He cannot prove when Alice made it. Giving him an older
-        contact file cannot reactivate her owner key for documents.</p>
-      <h3>Three different answers</h3>
-      <ol>
-        <li><strong>Does this key verify these bytes?</strong> The embedded public key lets
-          anyone check that much, even with no contact file.</li>
-        <li><strong>Did Alice authorize this key?</strong> Bob needs the history he pinned for
-          Alice. It must authorize that exact public key at the recorded head.</li>
-        <li><strong>Was the key still authorized when Alice signed?</strong> A former signer
-          can produce a new signature referring to an earlier head. Without a trusted timestamp,
-          the signature alone cannot answer this question.</li>
-      </ol>
-      <p>These distinctions matter years later. A reader can report historical authorization
-        while separately warning that the key has since been replaced. A valid signature gives
-        no confidentiality. Anyone holding a signed plaintext document can read it.</p>
+      <h2 id="introductions">8. How Alice introduces Carol to Bob</h2>
+      <p>Bob trusts Alice to check the contributors to a software project called Orchard.
+        They have already compared keys. Alice meets Carol, compares Carol’s key and
+        current history with her, and asks permission to introduce her to Bob.</p>
+      <p>Alice can now issue a precise statement. “I compared this key for
+        <code>carol</code> in <code>orchard</code>, through this point in its history.”
+        She signs a commitment to that statement. Carol gives Bob the opening and
+        both public contacts privately. They need no shared server.</p>
+      <pre>Bob directly checked Alice
+Alice directly checked Carol for Orchard
+Bob can label Carol “Introduced by Alice for Orchard”</pre>
+      <p>Bob checks both histories, the subject, the exact checkpoint, the scope and
+        Alice’s current withdrawal status. He chooses locally whether to rely on Alice
+        for Orchard. He might accept a document for review while still wanting to
+        compare Carol directly before sending her confidential work.</p>
+      <h3>Where the introduction ends</h3>
+      <p>If Carol introduces Dan, Bob has no rule allowing Carol to speak for him.
+        That is a separate decision. This follows the
+        <a href="https://www.rfc-editor.org/rfc/rfc9580.html#section-5.2.3.21">OpenPGP distinction</a>
+        between certifying a binding and trusting a person to make introductions.
+        A larger number of paths through a graph gives no automatic authority here.</p>
+      <p>Alice’s introduction cannot approve Carol’s new phone, choose a recipient
+        key, admit her to a chat or replace a saved contact. Bob can remove his local
+        trust rule. Alice can withdraw her statement. Neither action undoes a direct
+        comparison Bob later makes himself.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/introductions.md">private opening</a> keeps names and project
+        labels out of the sigchain. The operation and its withdrawal remain visible.
+        Anyone who receives the opening can forward it. That is why the proposed
+        workflow asks for consent before disclosure.</p>
     </section>
 
     <section>
-      <h2 id="conversation">9. Starting a chat</h2>
-      <p>Start with Alice and Bob’s <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#from-one-key-to-a-group">two one-key identities</a>.
-        Neither owns an Archive key. Protocol 2 treats their conversation as an MLS group with
-        exactly two people and stricter rules for changing the audience. Each participant has
-        one active device. Its place in the group’s key tree is called a <em>leaf</em>.</p>
-
-      <h3 id="authority">How does Alice know who wrote a message?</h3>
+      <h2 id="devices">9. A Mac and a phone, still one identity</h2>
+      <p>Alice wants to use two computers without giving either of them the power
+        to appoint a third. She puts the owner key and the current writer record
+        somewhere she can still reach if she loses the Mac. She tests that arrangement
+        before relying on it. The writer can stay offline between changes.</p>
+      <h3>Give the Mac a job</h3>
       <ol>
-        <li><strong>Check Bob’s contact.</strong> His signed history tells her which key can
-          authorize chat keys today, as far as she knows. Initially that is his owner key.
-          After delegation it is his current content signer.</li>
-        <li><strong>Check the chat key.</strong> Bob’s Mac generates a fresh signing key for
-          this leaf. He signs a short <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#device-credentials">credential</a>
-          binding it to his identity and the precise record that authorized the signer.
-          The invitation and group checks establish where that leaf belongs.</li>
-        <li><strong>Check the message.</strong> MLS authenticates the sender’s leaf and the
-          state of this particular group. Bob’s owner key stays locked. Another conversation
-          gets another leaf even if the people are the same.</li>
+        <li>The Mac generates a fresh signing key locally. Its secret stays there.
+          Alice chooses document signing, chat or both.</li>
+        <li>The owner supplies a fresh challenge. The Mac signs a request tied to
+          that challenge, the intended rights and the exact next position in
+          Alice’s history. This shows that the Mac can use the proposed key.</li>
+        <li>Alice checks the request on trusted displays and confirms the change.
+          The owner signs a <code>GrantDevice</code> entry. The head of this particular
+          entry identifies the grant for the rest of its life.</li>
       </ol>
-      <p>Alice can now distinguish a change of membership from a change of identity. Bob can
-        join ten groups without touching his public sigchain. People who see his credentials
-        can still link them by his ID, so invitations travel privately.</p>
-      <p>The group moves through numbered states called <em>epochs</em>. A proposal asks for a
-        change. A <em>Commit</em> is an authenticated message that applies changes and advances
-        the group to a new epoch. A <em>Welcome</em> conveys the encrypted information a new
-        member needs to join that epoch.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/devices.md#enroll-one-device">pairing proof</a> stays private.
+        The grant goes into the public history. An owner can authorize up to eight
+        active devices and, separately, eight active keys for durable files.</p>
+      <pre>Alice’s owner key and one history
+  Mac       signs documents and can join chats
+  Phone     can join chats
+  File key  kept separately for selected archives</pre>
+      <h3 id="rotation">The first grant changes who can sign</h3>
+      <p><strong>The first device grant permanently ends direct document signing by
+        the owner.</strong> Alice confirms that choice. The first device offers both
+        rights by default. If she chooses chat alone, she will need a document grant
+        to sign another file. Removing every device never reactivates the owner as a
+        routine signer.</p>
+      <p>This is a deliberate cost of separating the owner from daily work.
+        Claims, introductions, grants and retirement remain with the owner.
+        Alice authorizes the phone with a second grant. The phone cannot sign a
+        document or enroll another device. For a planned replacement she first
+        admits a fresh key and later withdraws the old one. For a theft she withdraws
+        the lost key first.</p>
+      <p>Two physical computers are optional. A Mac can generate a separate device key
+        for its first chat. If the owner remains on the same Mac, losing that Mac can
+        still cost Alice the identity. Moving an existing owner safely requires exclusive
+        control and a current journal. A non-exportable key may make that impossible.</p>
+    </section>
 
-      <h3>Bob closes his laptop</h3>
+    <section>
+      <h2 id="hardware">10. Where the secret lives</h2>
+      <p>A fingerprint prompt can appear in front of two very different operations.
+        Alice should be able to tell which one she has configured.</p>
+      <table>
+        <caption>What a successful prompt can mean</caption>
+        <thead><tr><th scope="col">Setup</th><th scope="col">What performs the signature?</th><th scope="col">What could be lost?</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Hardware signer</th><td>A protected component signs the exact protocol input. The app holds a reference to the key.</td><td>Loss of that hardware may end access to a non-exportable key.</td></tr>
+          <tr><th scope="row">Local unlock</th><td>Software signs after the operating system releases protected material.</td><td>A usable copy of the software key can outlive the original device.</td></tr>
+          <tr><th scope="row">Optional passkey unlock</th><td>A supported provider may help unlock a local encrypted store. The protocol’s own signer still signs.</td><td>Loss of a provider or access to a synced credential may affect several devices.</td></tr>
+        </tbody>
+      </table>
+      <p>Apple documents a <a href="https://developer.apple.com/documentation/cryptokit/secureenclave/mldsa65">Secure Enclave ML-DSA-65 interface</a>.
+        That makes this signature size attractive for owner and device keys.
+        A client still has to check the particular machine and verify the resulting
+        signatures. A generic security key may support a different operation entirely.</p>
+      <p><a href="https://www.w3.org/TR/webauthn-3/">WebAuthn</a> signs a particular
+        structure for a relying party. A passkey can also be synced. Neither its ID
+        nor a login proves which Keys.pub device is present. A supported
+        <a href="https://www.w3.org/TR/webauthn-3/#prf-extension">PRF extension</a>
+        could help unlock local encrypted data. The
+        <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/devices.md#hardware-and-passkeys">provider rules</a> leave that
+        option disabled until recovery and provider loss have been tested. There is
+        no passkey dependency in a contact, signature or chat.</p>
+    </section>
+
+    <section>
+      <h2 id="conversation">11. Two people, three devices</h2>
+      <p>When Alice and Bob start a chat, each needs one enrolled device with chat permission.
+        Each device creates fresh keys for this conversation. They use
+        <a href="https://www.rfc-editor.org/rfc/rfc9420.html">Messaging Layer Security</a>,
+        or MLS. It treats each participating device as a client with a place in a tree,
+        called a <em>leaf</em>. Each accepted change, called a <em>Commit</em>, moves the
+        conversation to a new <em>epoch</em> with new keys.</p>
+      <h3 id="authority">Two independent decisions</h3>
+      <p><strong>Enrollment</strong> says Alice authorized her phone for chat.
+        <strong>Admission</strong> says that particular phone may read this conversation
+        from its joining epoch. Alice’s phone can be in one conversation and absent
+        from another. It never copies her Mac’s live chat state.</p>
+      <table>
+        <caption>One conversation, assuming no other Commits</caption>
+        <thead><tr><th scope="col">Event</th><th scope="col">Epoch</th><th scope="col">People</th><th scope="col">Devices with access</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Start direct chat</th><td>1</td><td>2</td><td>Mac, Bob’s laptop</td></tr>
+          <tr><th scope="row">Enroll phone</th><td>1</td><td>2</td><td>Mac, Bob’s laptop</td></tr>
+          <tr><th scope="row">Admit phone</th><td>2</td><td>2</td><td>Mac, phone, Bob’s laptop</td></tr>
+          <tr><th scope="row">Remove lost Mac</th><td>3</td><td>2</td><td>Phone, Bob’s laptop</td></tr>
+          <tr><th scope="row">Both invite Carol</th><td>4</td><td>3</td><td>Phone, Bob’s laptop, Carol’s tablet</td></tr>
+        </tbody>
+      </table>
+      <p>A device identifies itself with the owner ID and the exact grant.
+        It signs a binding to the fresh MLS signing key for this membership.
+        Other clients check the history, grant, permission and MLS signatures.
+        This is how they connect an MLS leaf back to the person Bob knows.
+        <a href="https://www.rfc-editor.org/rfc/rfc9750.html#section-6.7">The MLS architecture describes the multi-device model</a>.</p>
+      <p>Each invitation names the exact resulting audience and who will commit
+        it. The device accepting the invitation supplies a signed, single-use
+        <em>KeyPackage</em> for those terms. A different audience requires a fresh
+        agreement. The committer releases the encrypted joining message, called a
+        <em>Welcome</em>, only after installing the corresponding change.</p>
+      <p>Keep one <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/groups.md#from-one-key-to-a-group">MLS group</a>
+        for the conversation. The sender encrypts once and sends identical ciphertext
+        to the other admitted devices, including their own phone. Every sender reviews
+        an unfamiliar device before sending. The limit is 256 tree positions, including
+        empty ones. Eight devices belonging to one owner still count as one person
+        for a decision that requires two people.</p>
+    </section>
+
+    <section>
+      <h2 id="loss">12. Alice loses her Mac while Bob is offline</h2>
+      <p>Suppose Alice’s phone and Mac are in a direct chat with Bob and a separate
+        project group with Carol. Both chats include the Mac. The phone is still safe.
+        Her first question is where she put the owner key.</p>
+      <h3>If the owner is safe and the writer is current</h3>
       <ol>
-        <li>While together, Bob gives Alice a <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-10">KeyPackage</a>,
-          a signed set of public keys for one invitation. He reserves its private half for Alice.
-          They authenticate the handoff, since the package signature alone cannot name the
-          intended inviter.</li>
-        <li>Later, Alice checks the reservation and lifetime. She creates the two-person group,
-          commits Bob’s admission and, after accepting that change locally, prepares the Welcome.
-          She can encrypt her first message now.</li>
-        <li>Bob returns. He checks the invitation, Alice’s identity, the exact two-person roster
-          and the Welcome. On acceptance his device consumes the reservation and erases the
-          initial secret. It can then read the queued message.</li>
+        <li><strong>Withdraw once.</strong> Alice uses her separate writer to revoke
+          the Mac’s grant. That one signed entry also closes the Archive grants tied
+          to that Mac. Her phone, her separate recovery key and her identity survive.
+          She sends the updated contact over any route she can reach.</li>
+        <li><strong>Stop sending to the Mac.</strong> A peer that verifies the withdrawal
+          cancels pending releases to the old audience. The old conversation secrets
+          have not changed yet.</li>
+        <li><strong>Remove the leaf in each conversation.</strong> A remaining authorized
+          member, including Alice’s phone, can commit this narrow removal with fresh
+          MLS key material. The signed withdrawal supplies the reason. The operation
+          requires neither Bob’s presence nor the lost computer’s permission.</li>
+        <li><strong>Bring Bob up to date.</strong> While offline, Bob could have sent
+          to the Mac. When he learns of the loss, he pauses, checks the withdrawal
+          and processes the changes for each chat. He resumes on the checked audience.</li>
+        <li><strong>Replace the Mac.</strong> The replacement creates fresh secrets.
+          Alice authorizes it and requests admission to each conversation she wants
+          on it. Old messages do not follow automatically.</li>
       </ol>
-      <p>The invitation lasts at most seven days and must still be valid at join. If it expires,
-        the pair need a new package. That limit applies only to an unused invitation. Established
-        chats and contacts can stay offline indefinitely without renewing permission. Without
-        an earlier exchange, Alice has to wait to start a chat.</p>
-      <p>Signal’s <a href="https://signal.org/docs/specifications/pqxdh/">PQXDH</a> also lets
-        a sender start while the recipient is away. It uses public material the recipient has
-        placed on a server. Direct handoff lets peers work without that service and gives up
-        its convenience for a first message to someone who has never handed over a package.</p>
+      <p>If the Mac was Alice’s only leaf, she cannot act inside the chat herself.
+        The other direct participant can remove it and later admit a fresh device for
+        the same verified Alice. An existing group needs an administrator to readmit
+        a person with no remaining membership. Without a surviving participant,
+        starting again may be the only option.</p>
+      <h3>If the owner might have been copied</h3>
+      <p>A phone that can chat cannot settle who controls the owner. A signature
+        from the disputed key cannot settle it either. Freeze the identity and
+        <a href="#migration">compare a fresh one independently</a>. A backup can
+        help after equipment failure. It cannot prove that nobody else has a copy.</p>
+      <table>
+        <caption>Four different promises to test during recovery</caption>
+        <thead><tr><th scope="col">What Alice wants back</th><th scope="col">What must survive</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">The same identity</th><td>Exclusive control of the owner and trustworthy current writer state.</td></tr>
+          <tr><th scope="row">Future messages</th><td>A surviving group, valid authorization and a way to admit the new device.</td></tr>
+          <tr><th scope="row">Old messages</th><td>A readable copy on a trusted device or a protected export she chose to make.</td></tr>
+          <tr><th scope="row">Earlier encrypted files</th><td>An original decryption secret or another original recipient able to help.</td></tr>
+        </tbody>
+      </table>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/devices.md#losing-a-device">loss procedure</a> cannot
+        retrieve plaintext, recall ciphertext or instantly warn an unreachable peer.
+        The interface should show which conversations still need attention.</p>
+    </section>
 
-      <h3 id="rotation">Can Alice rotate keys without restarting the chat?</h3>
-      <p>Yes, if she still trusts this Mac and it has the live conversation state. Bob can even
-        be offline. Ordinary MLS key updates already happen within the chat. This example covers
-        a bigger change, installing the first working pair or replacing an existing one.
-        Neither operation on the public history alone gives a new key access to this chat.</p>
-      <ol>
-        <li><strong>Alice authorizes the change.</strong> On her trusted display she chooses
-          “Rotate on this Mac”. Her owner key signs the fresh working keys and explicit permission
-          to continue. This changes the working fingerprint and preserves the owner ID.</li>
-        <li><strong>Her Mac updates each conversation.</strong> It creates new leaf keys. The new
-          content signer authorizes the leaf signing key through a fresh credential. That key
-          signs the new leaf. Her existing MLS signing key authenticates the change. A <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-12.4">Commit
-          with no proposals</a> advances the conversation by one epoch. Nobody joins or leaves.
-          Even an ordinary member can do this for their own leaf while administrators are offline.</li>
-        <li><strong>Bob returns.</strong> His app checks the signed history and the
-          <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-5.3.1">successor credential</a>
-          against the previous membership. He compares the latest checkpoint with Alice before
-          resuming. The conversation ID, audience and local thread stay the same. An out-of-date
-          draft still needs review.</li>
-      </ol>
-      <p>Why require both kinds of evidence? A contact file by itself cannot show that the person
-        offering it holds a place in this chat. Membership alone cannot authorize new working
-        keys. The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#rotating-on-the-same-device">handoff</a> needs both.
-        It also needs uninterrupted custody. The cryptography cannot tell whether a Mac was stolen.</p>
-      <p>If Alice lost the Mac, suspects exposure or restored a backup, she chooses replacement.
-        A direct chat starts fresh. In a group the old device must be removed before the new one
-        joins. Suppose Bob missed that replacement and sees another routine rotation afterward.
-        He must check every intervening step. The later rotation cannot make the lost Mac eligible
-        again. A simultaneous removal also takes priority over a rotation.</p>
+    <section>
+      <h2 id="expansion">13. Carol joins the conversation</h2>
+      <p>Adding Alice’s phone kept the conversation between two people. Adding Carol
+        changes that promise. There are two useful choices.</p>
+      <h3 id="first-group-message">Turn this chat into a group</h3>
+      <p>Carol approves the exact new audience and supplies a package naming Alice’s
+        proposing device and Bob’s committing device. Alice’s phone sends a signed
+        MLS proposal. Bob’s laptop approves that exact proposal and commits it with
+        the change from direct to group. Two devices of Alice’s cannot fill both roles.</p>
+      <p>After the change is installed, Bob releases Carol’s Welcome. Carol can check
+        who sent it, the group, her package and the resulting audience. The existing
+        members check the two approvals. A Welcome by itself cannot show her all
+        earlier private events.</p>
+      <p>Alice and Bob see a boundary in their timeline. The conversation ID stays
+        the same, so its private and group phases are linkable. Carol starts at that
+        boundary. Drafts stop for review. Old replies, previews and file keys cannot
+        cross it automatically. A group later reduced to two people remains a group.</p>
+      <h3 id="separate-group">Start a separate group</h3>
+      <p>If Alice and Bob want to preserve their private thread, they make a new group
+        with fresh keys and a new ID. Each invited device agrees to the same roster
+        and administrator list. A declined invitation requires agreement on a new
+        roster. No private history or permissions are inherited.</p>
+      <p>In either case, an administrator is an owner named in the founding policy.
+        Any named administrator with a current, eligible device can admit or remove
+        a person. For a new independent group the creator can name up to eight.
+        An expanded direct chat keeps both founders. Changing this list takes a new
+        group. This keeps the <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/groups.md#expanding-a-direct-chat">approval rules</a>
+        simple at the cost of flexibility.</p>
+    </section>
 
+    <section>
+      <h2 id="secrecy">14. Can Alice write while Bob is offline?</h2>
+      <p><strong>Yes, if Bob has prepared for it.</strong> Before their first chat,
+        Bob can give Alice an unused KeyPackage for that particular direct invitation.
+        Alice can then start the group and queue the Welcome, encrypted text and files.
+        With only his public identity, she has to wait.</p>
+      <p>The package lasts at most seven days from creation and must still be valid
+        at joining. A missed invitation can need fresh setup. Once the conversation
+        exists, there is no seven-day check-in. Alice can send while Bob is away
+        if the audience is still approved and she knows of no blocking change.</p>
+      <p>An outbox can wait until the devices connect. A user-chosen relay can help
+        people whose online hours never overlap. It can observe timing, sizes and
+        routes. It can delay or drop messages. No relay can make an offline device
+        process a withdrawal or erase a key.</p>
+      <h3>What forward secrecy covers</h3>
+      <p>If someone obtains today’s live state, old message keys that were properly
+        erased should be beyond its reach. Each device must actually advance its state
+        and delete those secrets. Bob’s unused joining secret, a key retained for a
+        delayed message or a pending download can keep earlier ciphertext exposed.
+        A copy of the plaintext remains readable on its own terms.</p>
+      <p>Recovering <em>future</em> confidentiality after a compromise is a different goal.
+        It can require fresh secret contributions from the affected devices, or their
+        removal, after the attacker loses access. One healthy participant refreshing
+        their own keys cannot promise recovery for everyone. The
+        <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-16.2">MLS security
+        conditions</a> give no fixed time to recovery.</p>
       <h3>Why one chat protocol?</h3>
-      <p>Signal’s <a href="https://signal.org/docs/specifications/doubleratchet/">Triple Ratchet</a>
-        combines a Double Ratchet and a sparse post-quantum ratchet. It is an attractive design
-        for a pair who want both mechanisms contributing to message keys. Using it for pairs and
-        MLS for groups would mean maintaining two sets of state, recovery rules and tests. Adding
-        Carol would also require a transition between protocols.</p>
-      <p>One MLS implementation gives direct and group chats the same invitation, message and
-        attachment machinery. Two people still pay for a group tree and membership changes.
-        Recovery after a compromise follows the MLS update schedule, so it depends on participants
-        making fresh contributions.</p>
+      <p>Signal’s <a href="https://signal.org/docs/specifications/pqxdh/">PQXDH</a>
+        also lets someone send a first message using previously published key material.
+        Its <a href="https://signal.org/docs/specifications/doubleratchet/">Triple Ratchet</a>
+        combines classical and post-quantum ratcheting for a pair. That is an attractive
+        choice for a dedicated two-party protocol.</p>
+      <p>Here, switching protocols when Carol joins would require two sets of
+        device, retry and recovery rules and a decision about threading old messages.
+        MLS keeps the same membership model throughout. We accept extra group setup
+        for two people and recovery that depends on MLS updates and erasure.
+        We do not assume the two designs give identical recovery properties.</p>
     </section>
 
     <section>
-      <h2 id="secrecy">10. Forward secrecy</h2>
-      <p>Suppose someone records Alice’s encrypted messages today and gets a copy of Bob’s
-        chat secrets next month. <em>Forward secrecy</em> concerns which of today’s messages
-        remain confidential after that later exposure.</p>
-      <p>Within an epoch, MLS moves each sender’s message keys forward, a process called
-        ratcheting. The device <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-9.2">deletes
-        consumed secrets</a>. It can keep a limited number of skipped keys for reordered messages.
-        The client discards them at the epoch boundary or within 24 hours, whichever comes first.
-        A message that arrives too late can become unreadable.</p>
-      <p>Consider three moments in the first exchange.</p>
-      <ul>
-        <li><strong>Before Bob joins,</strong> his unconsumed invitation secret can still expose
-          the recorded Welcome and initial traffic. Alice cannot force that secret to disappear
-          from a sleeping laptop.</li>
-        <li><strong>After processing,</strong> protection of past messages depends on all relevant
-          devices erasing old secrets. Restoring an old copy can undo that work. A saved plaintext
-          history has its own exposure.</li>
-        <li><strong>After a temporary compromise,</strong> future protection requires fresh
-          material from the affected device once it is safe again, or removal of that device.
-          Sending more text alone gives no recovery deadline.</li>
-      </ul>
-      <h3>Delivery has a separate failure mode</h3>
-      <p>Each sender commits its next key state and the exact outgoing ciphertext to local storage
-        together before handing anything off. A retry copies those same bytes. A group sender
-        encrypts once, then supplies each intended peer with a copy. The
-        <a href="https://www.rfc-editor.org/rfc/rfc9750.html#section-2.2">MLS architecture</a>
-        allows the clients to perform delivery and authentication themselves.</p>
-      <p>Bob can receive missing handshakes in order from another member, even by file. Future
-        messages wait for the missing change. If the queue fills or no peer can supply the missing
-        material, the app pauses. It cannot rewind to an erased key. A successful export means
-        that Alice made a copy, with no assurance that Bob received it.</p>
+      <h2 id="attachment">15. Send a file to this conversation</h2>
+      <p>Alice wants Bob to receive a drawing. She chooses the conversation and
+        checks the devices that will receive it. The drawing might be much larger
+        than a chat message. The client encrypts it once under a fresh random file key.</p>
+      <ol>
+        <li>The <strong>chat</strong> carries a 130-byte encrypted descriptor with the
+          file key, length, creation time, message ID and digest of the encrypted object.</li>
+        <li>The <strong>file</strong> travels as encrypted chunks. Alice can send it
+          directly, queue it or hand Bob a copy on removable storage. Possession of
+          those chunks alone supplies no file key.</li>
+        <li>Bob’s device checks the descriptor, conversation, sender and epoch.
+          It checks the chunks, length and final digest before releasing a complete file.
+          It never opens a sender-supplied path or automatically follows a URL.</li>
+      </ol>
+      <p>One-mebibyte chunks support files up to 64 GiB. The design allows a pending
+        key for up to 30 days from creation. Saving, declining or losing membership
+        can clear it sooner. Once the key is gone a late copy of the encrypted object
+        may be useless. Expiry cannot delete something Bob saved.</p>
+      <p>There is one <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/messages.md#mls-attachments">transfer format</a>.
+        Delivery now or later changes how long the bytes wait. If the audience changes,
+        the old send approval ends. Sending the file to Carol requires a fresh decision
+        and fresh encryption. Delivery failure never creates a durable archive.</p>
     </section>
 
     <section>
-      <h2 id="attachment">11. Sending a file</h2>
-      <p>A 4 GiB recording cannot fit in the draft’s 128 KiB chat frame. Alice encrypts the
-        recording once under a fresh random key. She delivers two objects that may arrive in
-        either order.</p>
-      <ul>
-        <li>A <strong>130-byte descriptor</strong> goes inside an encrypted, authenticated chat
-          message. It contains a message ID, the original length, creation time, file key and
-          fingerprint of the encrypted file, along with the version and type.</li>
-        <li>The <strong>encrypted file</strong> travels separately. Alice can copy it over a
-          connection now or give Bob a drive later. Its absence need never block the next chat
-          message.</li>
-      </ul>
-      <p>Bob’s device authenticates the descriptor first. It binds the file to that conversation,
-        epoch, sender and message. Anyone with the shared file key could produce valid encrypted
-        chunks. The fingerprint inside Alice’s authenticated message identifies the precise
-        ciphertext she chose.</p>
-      <p>When Bob chooses Save, the app checks every chunk, length, fingerprint and end of input
-        before making the completed file available. A peer cannot instruct the app to fetch a URL
-        or write to a chosen path. Bob’s device protects the pending key separately from history
-        and erases it on save, decline, loss of membership or expiry.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/messages.md#send-and-receive">30-day window</a> runs from creation,
-        including time offline. It limits how long a pending transfer can keep a decryption key
-        alive. It also means a long absence or an unavailable clock can prevent a save. A saved
-        copy remains in Bob’s hands.</p>
-      <h3>Why one transfer format?</h3>
-      <p>Separate “live” and “queued” formats would give a dropped connection two different sets
-        of retry and key rules. Here the carrier can change while the encrypted bytes stay the same.
-        If the approved audience or epoch changes before release, Alice has to review the recipients
-        again and encrypt afresh. A failed send never silently produces a long-lived archive.</p>
+      <h2 id="archive">16. Keep a file that can be opened years later</h2>
+      <p>Alice wants to save a signed contract on a drive. She wants to open it again
+        years later even if the chat is gone. Keeping every old message key would
+        undermine the <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-9.2">MLS
+        deletion schedule</a>. Keeping a separate database of file keys would make
+        the drive insufficient on its own.</p>
+      <p>For this purpose Alice chooses <strong>Export Archive</strong>. Each recipient
+        has a separate, durable encryption key authorized by the owner’s sigchain.
+        Alice selects each recipient key explicitly. She can include her Mac and
+        a separate offline recovery key. A device’s right to sign documents confers
+        no right to read this contract.</p>
+      <pre>Header
+  Slot 1   File key encrypted for one recipient
+  Slot 2   Same file key encrypted for another
+Body
+  Encrypted contract and optional signature</pre>
+      <p>The body uses the same chunk encryption as chat files. Each of up to 32
+        slots uses <a href="https://www.rfc-editor.org/rfc/rfc9180.html#section-6.1">Hybrid Public Key Encryption</a>
+        (HPKE) and adds 1,168 bytes. A signed Archive also binds the sender’s signature
+        to this particular header. The number of slots, length and presence of a
+        signature are visible. The slots carry no recipient IDs.</p>
+      <p>Any matching original secret can open the file repeatedly offline.
+        <strong>Archive deliberately gives up forward secrecy.</strong> Compromise
+        of one of those recipient secrets can expose recorded copies. Losing every
+        matching secret can make the file unreadable. Adding a new recipient key
+        next year cannot open today’s file.</p>
+      <p>A withdrawal stops using that key for future exports once known.
+        A retained key can still open old files under a trusted format.
+        The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/messages.md#archive-envelope">Archive rules</a>
+        and <a href="https://www.rfc-editor.org/rfc/rfc9180#section-9.7.4">HPKE’s
+        recipient compromise limit</a> explain the tradeoff.</p>
     </section>
 
     <section>
-      <h2 id="archive">12. Portable archives</h2>
-      <p>Now Alice wants both people to be able to reopen the contract on another computer.
-        She explicitly exports a signed Archive for Bob and herself. She chooses each recipient
-        from personally verified contacts with Archive keys. Forgetting to include herself means her own keys
-        cannot reopen this copy.</p>
-      <p>The file still has one random content key. Alice encrypts that small key separately for
-        each of 1–32 recipients using HPKE Base. Each encrypted copy occupies a 1,168-byte
-        <em>slot</em> in the header. The recipients share the one encrypted body. The header
-        exposes the recipient count, plaintext length and presence of a signature.</p>
-      <p>Bob opens the file offline with his matching Archive private key. The reader tries every
-        slot and requires exactly one match, checks the whole body and verifies the inner signature
-        when present. The signature binds the document to that particular header. HPKE Base alone
-        gives no sender identity, so omitting the default signature requires an explicit choice.</p>
-
-      <h3>One file, two ways to keep the key</h3>
+      <h2 id="concurrency">17. Who can change the group?</h2>
+      <p>Suppose Alice and Bob administer a group. Bob is offline. A rule that assigned
+        him the next change would stall everyone. Instead, either administrator can
+        act through any eligible device. Group policy is agreed at creation and bound
+        to the group ID. Choosing a different administrator list changes that ID.</p>
       <table>
-        <caption>The same 13 bytes, “Hello, Keys!” followed by a newline</caption>
-        <thead>
-          <tr><th scope="col">Object</th><th scope="col">Where the bytes go</th></tr>
-        </thead>
+        <caption>What a participant can do from an installed group state</caption>
+        <thead><tr><th scope="col">Change</th><th scope="col">Who can commit it?</th><th scope="col">Required effect</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Chat attachment</th><td>13 bytes + 16-byte authentication tag = 29 bytes. The 130-byte descriptor travels separately inside MLS.</td></tr>
-          <tr><th scope="row">Signed Archive</th><td>15-byte header prefix + two 1,168-byte slots + 13 bytes + 3,982-byte signature record + one 16-byte tag = 6,362 bytes.</td></tr>
+          <tr><th scope="row">Admit someone</th><td>A current administrator</td><td>Add one agreed device for that person.</td></tr>
+          <tr><th scope="row">Add a second device</th><td>A current administrator or a participating device of that person</td><td>Check the owner’s grant, the new device’s consent and the full resulting audience.</td></tr>
+          <tr><th scope="row">Withdrawn device</th><td>Any eligible survivor with the signed evidence</td><td>Remove just the proven ineligible leaves. Healthy siblings remain.</td></tr>
+          <tr><th scope="row">Expel a person</th><td>A current administrator acting on another person</td><td>Remove every device of that owner. Cancel outstanding invitations.</td></tr>
         </tbody>
       </table>
-      <p>Both formats divide the protected content into
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/messages.md#file-chunks">1 MiB chunks</a>, for files up to 64 GiB.
-        Each chunk authenticates its place, its file context and whether it is last. Even an
-        empty payload has one tag. The reader checks for missing or extra bytes. In a signed
-        Archive, the signature counts toward the size when deciding how many chunks to use.</p>
-
-      <h3>Why keep a separate envelope?</h3>
-      <p>An <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-8.5">MLS exporter</a>
-        could derive a key during a conversation. Once that epoch is erased, a later epoch cannot
-        recreate the output. Bob would have to back up a separate secret for every file or keep
-        old conversation secrets. The header lets a single durable recipient key open many files,
-        including files exchanged by people who never shared a chat.</p>
-      <p>This convenience has a lasting cost.
-        <a href="https://www.rfc-editor.org/rfc/rfc9180.html#section-9.7.4">Archive lacks forward
-        secrecy</a> against later loss of a recipient’s secret. Any retained matching secret can
-        expose a recorded copy. Rotating the contact leaves old copies unchanged. Losing the last
-        matching key makes the file inaccessible.</p>
-    </section>
-
-    <section>
-      <h2 id="expansion">13. Adding a third person</h2>
-      <p>Carol is joining Alice and Bob’s project. They can start a separate group and preserve
-        their direct chat. Or they can turn that chat into a group and keep the conversation ID.
-        The second choice links the two stages. Both founders must consent to the exact change.</p>
+      <p>Being offline leaves an administrator’s authority intact. Losing the last
+        authorized administrator is different. A surviving member can still remove
+        a provably withdrawn device. Without a remaining administrator, the group
+        pauses new content and ordinary admissions. Nobody inherits the role by default.</p>
+      <h3>When two devices act at once</h3>
+      <p>Two valid Commits can start from the same parent. Devices check what is
+        available together, pick a single successor and keep evidence of the choice.
+        They use <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/groups.md#choosing-one-successor">a fixed order</a>.</p>
       <ol>
-        <li><strong>Invite.</strong> Alice and Bob review the proposed roster before disclosing
-          it. In a separate verified direct chat, Alice asks Carol to join. Carol approves the
-          roster, the founding rules and Bob as the person who will complete the change. She
-          returns a fresh KeyPackage for this group and can go offline. She keeps the
-          private chat with Alice on its own keys.</li>
-        <li><strong>Propose.</strong> Alice sends an authenticated Add proposal in her direct
-          chat with Bob. It names Carol’s exact package. Application sends pause.</li>
-        <li><strong>Commit.</strong> Bob checks Carol’s identity and approves the audience.
-          His Commit references Alice’s precise proposal and changes the authenticated conversation
-          kind from direct to group. Substituting a new package or letting Alice perform both
-          actions would fail the consent rule.</li>
-        <li><strong>Join.</strong> After the expansion wins locally, Bob sends the Welcome.
-          Carol checks the signer, rules, roster and her own leaf. Only the original participants
-          can verify the earlier private proposal. Carol checks the agreed outcome.</li>
+        <li>Expel a person.</li>
+        <li>Remove devices with signed evidence of withdrawal.</li>
+        <li>Admit a device or expand a direct chat.</li>
+        <li>Refresh keys or replace a stranded leaf during repair.</li>
       </ol>
-      <h3 id="first-group-message">Their first group message</h3>
-      <p>In the <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#alice-bob-and-carol">worked example</a>,
-        Alice and Bob first talk in epoch 1. Adding Carol advances the same group to epoch 2.
-        Alice types “Hello, group!” The 13 text bytes, a version, a message type and a random
-        message ID make 47 bytes before encryption. Her Mac encrypts them once through MLS and
-        hands the same ciphertext to Bob and Carol. Carol can be offline during handoff.
-        The three public histories have exactly the same bytes they had before the chat.</p>
-      <p>If Bob later adds working keys on his trusted Mac, his history changes once.
-        His <a href="#rotation">credential update</a> advances this group to epoch 3.
-        He keeps his ID and administrator role. A different device cannot claim continuity
-        simply by presenting his contact file.</p>
-
-      <h3>What stays private?</h3>
-      <p>Bob can decline and close the epoch with a key update alone. On acceptance, the original
-        devices draw a permanent line before Carol’s first epoch. Earlier keys, messages, reply
-        excerpts, previews and attachment keys stay behind it. A half-written private message
-        needs fresh confirmation. If Carol later leaves, the remaining two people are still in a
-        group. A private shortcut must never lead Alice into that group.</p>
-
-      <h3 id="separate-group">Keeping both private chats</h3>
-      <p>If Alice wants a separate project thread, she can <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#starting-a-separate-group">start a new group</a>.
-        She chooses a fresh group ID through the founding policy and names herself and Bob
-        administrators. She invites Bob and Carol privately, each in their own direct chat
-        with her. Bob and Carol need no private chat with each other.</p>
-      <p>The invitations name the same three people. Each has a different message ID so Alice
-        can match each reply. All three people authorize fresh leaves. Alice waits for both
-        packages and adds Bob and Carol together. If Carol declines, changing the roster
-        requires fresh consent. The first group message belongs to epoch 1 of the new group.
-        Both private chats continue with their own keys.</p>
-
-      <h3>What membership means</h3>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#creation-and-permissions">founding policy</a> contains
-        fresh randomness, the initial conversation kind and one to eight administrator IDs.
-        Hashing this policy gives the group its 48-byte ID. A direct chat names both founders
-        as administrators. They keep those roles through expansion. Changing the administrator
-        list requires a new group. An administrator who leaves loses authority while absent
-        and would regain it on readmission.</p>
-      <p>A group supports up to 256 identities, with one active device per person. Each member
-        checks the signed history behind every leaf. Alice can approve someone’s ID for just
-        this group without claiming she has personally identified them. That limited approval
-        never authorizes a private chat or Archive recipient. A rotation, retirement or conflict
-        invalidates it. Publishing or withdrawing a claim alone leaves it in place.</p>
+      <p>Within a class, compare the complete owner ID and then the device grant
+        in byte order. Two different actions by the <em>same device</em> at the
+        same parent require investigation. Two of Alice’s devices are separate
+        authors. This rule needs no elected leader or timer.</p>
+      <p>Peers that see different candidates can still install different outcomes.
+        An unchosen Add gets no Welcome. An authenticated expulsion or withdrawal
+        survives even when a competing action wins. A fixed ordering rule only
+        helps once the peers have evidence to compare.</p>
     </section>
 
     <section>
-      <h2 id="concurrency">14. Concurrent changes</h2>
-      <p>Dan has joined the group. Bob needs to remove him while Alice’s laptop is asleep.
-        Selecting Alice as the only person allowed to make the next change would stall the
-        group. Instead, any founding administrator who belongs to the current roster can act.
-        Other members can request departure, propose updates and complete a
-        <a href="#rotation">planned rotation</a> of their own credential. If every administrator
-        is unavailable, membership changes wait.</p>
-      <p>That freedom lets Alice and Bob make conflicting decisions while disconnected.
-        <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-14">MLS requires an
-        application rule</a> for competing Commits. It cannot decide which of two valid new
-        rosters best expresses the group’s intent.</p>
+      <h2 id="reconnection">18. What happens when a partition heals?</h2>
+      <p>Alice removes Carol. Across a network split, Bob removes Dan. Carol has
+        two devices. Both removals started at the same point. During the split
+        the two sides may have sent to different people.</p>
+      <pre>Shared point
+  Alice’s branch   Carol’s two devices removed
+  Bob’s branch     Dan’s device removed
 
-      <h3>Compare only changes from the same parent</h3>
-      <p>A parent is identified by the group ID, the epoch number and a fingerprint of the
-        authenticated sequence of changes, the <em>confirmed transcript hash</em>. Two devices
-        can both say “epoch 8” and have different members. The fingerprint distinguishes those
-        histories.</p>
-      <p>The client checks the complete set of changes already available, including a whole
-        batch imported from a file. It validates permissions, credentials, referenced proposals
-        and MLS checks. An authenticated change missing necessary evidence waits for that
-        evidence. The client ranks eligible alternatives in this order.</p>
+After checking both branches
+  Continue one path and complete both removals</pre>
       <ol>
-        <li><strong>Remove.</strong> Give a known exclusion priority over widening access.</li>
-        <li><strong>Add.</strong> Admit approved members, including an agreed direct-to-group
-          expansion.</li>
-        <li><strong>Maintain keys.</strong> Refresh keys or repair the leaf of a continuing member
-          without changing who belongs.</li>
+        <li><strong>Find the common point.</strong> Exchange missing handshakes.
+          If one history simply ends sooner, catch up. Two different children
+          of a verified point require a pause. A higher epoch number alone proves little.</li>
+        <li><strong>Check the evidence.</strong> Over an independent private channel,
+          compare signed proposals, Commits, parent contexts and authority from that
+          common point. Keep this evidence encrypted locally without retaining
+          superseded message keys. A public transcript cannot prove that a peer
+          installed or decrypted a particular transition.</li>
+        <li><strong>Choose one continuing history.</strong> Apply the same ordering
+          at each divergence. Suppose Alice’s path wins. A surviving administrator
+          still has to remove Dan. If Bob’s path wins, Carol’s two devices still
+          have to go. Carry verified owner withdrawals across both paths as well.</li>
+        <li><strong>Rejoin where safe.</strong> A continuing peer can sponsor a
+          stranded device that remained eligible throughout. They agree on the
+          current audience. With fresh keys and a tightly bound invitation, the
+          sponsor replaces that exact device’s old leaf. The requester ends the
+          discarded membership before installing the new one under the same group ID.</li>
       </ol>
-      <p>Within one class the smaller full author ID in byte order wins. It is a reproducible
-        tie-breaker that favors the same ID in a repeated tie. It grants no extra permission.
-        Two distinct authenticated Commits from the same author and parent require review.
-        A byte-for-byte retry is harmless.</p>
-      <p>The device prepares a candidate privately, installs one successor atomically and
-        discards the other candidate secrets. Only after local acceptance may the author release
-        the associated Welcome. An excluded device can check its removal under the old state
-        but cannot install the next epoch.</p>
-
-      <h3>Why no two-second window?</h3>
-      <p>Two silent seconds could mean agreement, a sleeping laptop or a severed cable. Waiting
-        adds delay to every uncontested change and gives no bound on the last two cases.
-        A central sequencer could choose one order, but every change would then depend on
-        reaching it. Each client makes a <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md#choosing-one-successor">local decision</a>
-        immediately on complete evidence and accepts the possibility of a later split.</p>
+      <p>There is no merging of live encryption states or automatic retransmission
+        of earlier plaintext. A new person admitted only on a discarded branch
+        needs a new invitation. Messages already delivered during the split cannot
+        be recalled.</p>
+      <h3>When automatic repair has to stop</h3>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/reconnect.md">proposed repair procedure</a> needs a
+        usable continuing state, enough authenticated evidence, a qualified sponsor
+        and a private route independent of the broken group. A lost device cannot
+        qualify as the same continuously held endpoint. A hidden branch, missing
+        evidence, conflicting control or an expanded audience can require review.
+        Without any surviving state, people may need a fresh conversation.</p>
+      <p><a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-14">MLS leaves
+        sequencing to the application</a>. Research on
+        <a href="https://datatracker.ietf.org/doc/html/draft-kohbrok-mls-dmls-03">decentralized MLS</a>
+        explores a different key schedule. This proposal keeps the standard MLS schedule
+        at the cost of retaining change evidence and sometimes arranging a fresh join.
+        It still needs independent review and tests with real MLS implementations.</p>
     </section>
 
     <section>
-      <h2 id="reconnection">15. Repair after a split</h2>
-      <p>Alice and Bob last agreed on epoch 7. Both are administrators. Alice removes Carol.
-        Across a network partition Bob removes Dan. Both create a valid epoch 8. Bob then
-        refreshes his keys, reaching epoch 9. Which roster should they use when they reconnect?</p>
+      <h2 id="profile">19. Which cryptography, and why?</h2>
+      <p>By now we have four jobs. Each has one format and one proposed combination
+        of algorithms to implement for this experiment. Their names below combine
+        a letter with the value of the format byte, <code>02</code>.</p>
       <table>
-        <caption>Two views of one group, with the same group ID throughout</caption>
-        <thead>
-          <tr><th scope="col">Point</th><th scope="col">Alice’s view</th><th scope="col">Bob’s view</th></tr>
-        </thead>
+        <caption>The proposed formats and their main dependencies</caption>
+        <thead><tr><th scope="col">Format</th><th scope="col">What it covers</th><th scope="col">Choice</th></tr></thead>
         <tbody>
-          <tr><th scope="row">7</th><td>Alice, Bob, Carol, Dan</td><td>Alice, Bob, Carol, Dan</td></tr>
-          <tr><th scope="row">8</th><td>Alice, Bob, Dan</td><td>Alice, Bob, Carol</td></tr>
-          <tr><th scope="row">9</th><td>Still at 8</td><td>Same members, fresh keys</td></tr>
+          <tr><th scope="row">I2</th><td>Owner, device grants, claims and introductions</td><td>ML-DSA-65 and SHA-384</td></tr>
+          <tr><th scope="row">S2</th><td>Documents and Archive signatures</td><td>ML-DSA-65, SHA-384 and an I2 authority</td></tr>
+          <tr><th scope="row">C2</th><td>Direct and group chat, including file delivery</td><td>MLS 1.0 with proposed suite <code>0x0020</code> and device-certified ML-DSA-44 leaf keys</td></tr>
+          <tr><th scope="row">A2</th><td>Reopenable files</td><td>The same HPKE algorithms as C2, with independent durable recipient keys</td></tr>
         </tbody>
       </table>
-      <p>Until they reconnect, Alice might send something Dan can read. Bob might do the same
-        for Carol. Repair cannot recall either message. It determines who can participate in
-        the continuing conversation.</p>
-
-      <h3>First distinguish delay from disagreement</h3>
-      <p>Normally an offline member receives missing MLS handshakes in order. If Bob’s last
-        checkpoint appears on Alice’s path, Bob can catch up without rejoining. A late ciphertext
-        or a decryption failure by itself proves little.</p>
-      <p>Here the two paths disagree. The clients pause sends, retries, invitations and file
-        releases. They use a separate, healthy, personally verified direct chat to compare
-        checkpoints and exchange signed evidence. The expanded conversation can no longer
-        serve as their direct chat. They may need to establish a new private channel first.</p>
-      <p>Starting from a checkpoint already verified locally, each device checks signatures,
-        proposal references, permissions, public tree changes and transcript hashes through the
-        other path. It keeps a protected record of at most 1,024 transitions and 256 MiB per group.
-        These records expose membership information. They exclude old decryption keys.</p>
-      <p>This evidence can establish what was signed. It cannot establish that the other laptop
-        decrypted a change, verified the secret confirmation value or still has working group
-        state. A remote snapshot alone can never replace local state.</p>
-
-      <h3>Carry both exclusions forward</h3>
-      <ol>
-        <li><strong>Choose a path.</strong> Compare the first different children of epoch 7.
-          Both are removals. Suppose Alice’s ID sorts first. Her path continues, even though
-          Bob’s is longer. Later key refreshes give no extra authority.</li>
-        <li><strong>Honor the other removal.</strong> Carol is already absent on Alice’s path.
-          Alice removes Dan there as well. The devices keep outstanding removals across restarts
-          and hold sends until those obligations are met. Someone added only on Bob’s discarded
-          path would need a fresh invitation and approval.</li>
-        <li><strong>Restore Bob’s device.</strong> Bob remained authorized on both sides with
-          the same identity, authorized signer and privileges. Alice still has live state and authority
-          on the continuing path. After comparing the updated checkpoints, Bob supplies a
-          one-time KeyPackage bound to that target, Alice as sponsor and a fresh exchange ID.</li>
-        <li><strong>Replace one leaf.</strong> Alice commits the removal of Bob’s stranded leaf
-          and the addition of his fresh leaf together. The roster stays Alice and Bob. Bob
-          verifies the exact transition, ends his old participation, erases the discarded state
-          and checks the new Welcome before installing it. Only one live copy can exist.</li>
-      </ol>
-      <p>The conversation ID survives. Bob sees a boundary in his local timeline. He can even
-        rejoin at a lower epoch number than a longer discarded path, because the authenticated
-        history has changed. Neither side merges old message streams, copies pending file keys
-        across the boundary or resends old plaintext automatically.</p>
-
-      <h3>Where automation stops</h3>
-      <p>This <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/reconnect.md">reconnection procedure</a> is a Protocol 2 proposal above
-        MLS. Automatic repair needs evidence, a live continuing path, a continuously authorized
-        sponsor and enough time without competing changes. Missing records, a disputed readmission,
-        a change that would exclude every administrator or a conflict in someone’s identity can
-        stop the process. An unseen branch may keep sending. No peer can prove global agreement.</p>
-      <p>If Bob still has only his first identity key, his Mac can compare branches and
-        reconcile removals automatically. It needs his approval to certify a fresh leaf for a
-        repair. A delegated signer can complete a previously approved repair in the background.
-        Neither case gives the other side permission to unlock Bob’s owner key.</p>
-      <p>The one-step repair is reserved for the same authorized device stranded on another
-        history with the same signer. If the two paths disagree about that device’s working
-        fingerprint, pause for review. A <a href="#rotation">planned rotation</a> needs a
-        consistent starting point. A replacement laptop needs a fresh join.</p>
-      <p>Keeping old group secrets would allow a rollback but extend exposure of earlier traffic.
-        The <a href="https://datatracker.ietf.org/doc/html/draft-kohbrok-mls-dmls-03#section-4">Decentralized
-        MLS proposal</a> explores a modified key schedule. Protocol 2 keeps the ordinary MLS schedule
-        and pays for evidence storage, private recovery channels and fresh joins. Starting a
-        new conversation remains a deliberate last resort when repair cannot proceed.</p>
+      <h3>Why two signature sizes?</h3>
+      <p><a href="https://csrc.nist.gov/pubs/fips/204/final">ML-DSA</a> is a
+        standardized post-quantum signature algorithm. Using its 44 parameter set
+        everywhere would simplify the implementation. We choose 65 for long-lived
+        signers to support the hardware path described earlier. That costs 640 extra
+        bytes per public key and 889 per signature.</p>
+      <p>For MLS leaves, the
+        <a href="https://datatracker.ietf.org/doc/html/draft-ietf-mls-pq-ciphersuites-09#section-2.9">proposed MLS suite</a>
+        specifies ML-DSA-44. Replacing it inside the suite would define a different
+        protocol. A device signs a separate 3,503-byte credential linking its grant
+        and the fresh leaf key. The cost is support for both parameter sets.
+        A larger device signature cannot improve every dependency inside MLS.</p>
+      <h3>One encryption toolkit</h3>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/messages.md#suite">shared HPKE selection</a> uses
+        <a href="https://www.ietf.org/archive/id/draft-irtf-cfrg-concrete-hybrid-kems-04.html#section-4.2">X-Wing</a>,
+        combining <a href="https://csrc.nist.gov/pubs/fips/203/final">ML-KEM-768</a>
+        and X25519, with HKDF-SHA384 and ChaCha20-Poly1305. MLS and Archive reuse
+        implementations. Every purpose gets independent keys, randomness and context.
+        Both kinds of file use the same authenticated chunk format.</p>
+      <p>The <a href="https://www.ietf.org/archive/id/draft-ietf-hpke-pq-05.html#section-4">hybrid HPKE mapping</a>
+        and MLS suite are pinned Internet-Drafts. Standardizing their component
+        algorithms does not settle the integrations. A client without the exact
+        combination must leave that feature unavailable.</p>
+      <h3>Why use all 48 bytes?</h3>
+      <p>Keeping SHA-384 intact gives the same digest length for IDs, history links,
+        commitments and document digests. It avoids another truncation rule. The
+        costs are longer IDs and a shared dependency. The algorithms keep their own
+        specified internal functions. We never rewrite a primitive to make its
+        internals match the application.</p>
     </section>
 
     <section>
-      <h2 id="migration">16. Changing algorithms</h2>
-      <p>A network split leaves the group’s cryptography intact. A serious concern about a
-        signature or hash algorithm raises a different question. How can Alice recognize Bob’s
-        replacement key if she can no longer rely on the evidence that used to identify him?</p>
-      <p>Protocol 2 starts with wire profile <code>01</code>. That byte selects the whole set of
-        algorithms and formats. Once the profile is frozen for release,
-        changing a cryptographic input, encoding or acceptance rule requires a new reviewed
-        profile. A saved
-        signature, archive or contact always belongs to its original version.</p>
-
-      <h3>Three changes with different consequences</h3>
-      <table>
-        <caption>What can safely carry over?</caption>
-        <thead>
-          <tr><th scope="col">Event</th><th scope="col">Response</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Working key exposed</th><td>With a safe owner and current signing record, replace both working keys on a clean device and compare the new head. The identity ID survives. Restart direct chats and rejoin groups.</td></tr>
-          <tr><th scope="row">Owner compromised</th><td>Freeze that identity. Create and compare a fresh one. Other identities can keep using the trusted profile.</td></tr>
-          <tr><th scope="row">Profile unsafe</th><td>Block affected uses on this device. Obtain a reviewed successor independently and establish fresh identities and conversations.</td></tr>
-        </tbody>
-      </table>
-
-      <h3>A rehearsal for losing confidence in SHA-384</h3>
-      <p>Consider an advisory that calls one property of SHA-384 into question. The
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/transitions.md#one-version-one-profile">dependency inventory</a>
-        includes IDs, history links, signature inputs, file fingerprints, MLS transcripts
-        and key derivation. A concern about collisions alone does not establish what happened
-        to all those uses. The same review must cover the installer, providers and backups.
-        Where the effects cannot be separated confidently, Alice can block the entire profile.</p>
-      <ol>
-        <li><strong>Stop locally.</strong> Alice authenticates to her device and blocks the
-          installed profile by its local identifier. This works with no network, clock or
-          functioning copy of the suspect algorithm. The app cancels pending sends, approvals
-          and retries. Even lifting the block later cannot revive an old approval.</li>
-        <li><strong>Get a trusted reader.</strong> Alice obtains reviewed software through
-          an independent path, possibly on removable media. If her device or installer is in
-          doubt, she starts on a clean device. Installing support grants no contact trust.</li>
-        <li><strong>Repeat the first exchange.</strong> Bob creates a fresh identity. Alice
-          selects her saved entry for Bob and independently compares his new version, ID,
-          sequence and head. The old entry helps her locate the contact. No old signature
-          or working verifier is required.</li>
-        <li><strong>Publish fresh claims if desired.</strong> A post about the old ID cannot
-          carry trust into a new profile. Bob can withdraw the old claims while the old profile
-          is safe. A blocked profile stays blocked even if its posts survive.</li>
-        <li><strong>Start fresh conversations.</strong> Members approve the new roster and
-          administrators and use fresh invitations, group IDs and secrets.
-          <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-11.2">MLS ReInit</a>
-          links the two groups through a resumption secret. That dependency makes it unsuitable
-          when the old profile is in doubt.</li>
-        <li><strong>Revisit old data.</strong> Re-encrypt independently verified originals
-          with new keys and test reopening. A blocked archive may require an independently
-          reviewed recovery reader, and some files may remain inaccessible. Replacing a header
-          cannot protect a copy that was already exposed.</li>
-      </ol>
-      <p>For a planned migration Alice and Bob can do this in advance and retire old identities
-        while they are still trustworthy. A retirement carries no forwarding address. Allowing
-        the old key to choose its successor would make recovery depend on the very key under review.</p>
-
-      <h3>Who decides when to stop?</h3>
-      <p>A central shutdown command could spread a warning quickly to connected devices.
-        Requiring periodic renewal could limit how long an offline copy keeps working. Both
-        would give an outside service power over someone opening a file on a disconnected Mac.
-        The client treats advisories as information and leaves the decision on each device. A user
-        who never receives a warning can keep using an unsafe profile indefinitely.</p>
-      <p>A device must keep its decision and the newest verified contact state separately
-        protected against rollback. If a restored backup cannot establish their freshness,
-        the device withholds new trust until the owner rechecks them. This is a requirement
-        on the client and its recovery procedure. The version byte cannot enforce it alone.</p>
-    </section>
-
-    <section>
-      <h2 id="client">17. The macOS client</h2>
-      <p>The proposed <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/macos.md#architecture-and-trust-boundaries">macOS app</a>
-        has a Rust core and a native Swift interface. Rust owns the keys, encrypted store,
-        contact histories, cryptographic providers, queues and policy decisions. Swift presents
-        the people, documents, warnings and system authentication prompts. It can request a
-        signature without receiving the private signing key.</p>
-      <p>“Create key” gives Alice one ID for signatures, claims and conversations.
-        “Start chat” asks her to authorize the chat key and shows the intended peer.
-        “Add working keys” lets her move everyday signing to a separate key and receive
-        portable archives. An incoming invitation cannot make that decision for her.</p>
-      <p>In Contacts, Alice can copy her short ID, copy the ID with keys or export a file.
-        The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/macos.md#public-claims">public claim controls</a> show the signed
-        status, the last site check and any personal comparison separately. A missing post
-        never turns a previously unverified person into an approved contact.</p>
-      <p>Consider a confirmation sheet that says “Send to Bob”. While it is open, Bob’s working
-        key changes, the conversation expands or the Mac locks. A confirmation that simply saved
-        the string “Bob” would be dangerous. Rust ties the pending operation to exact keys, file
-        input, audience, transcript, policy revisions and the unlocked session. It rechecks them
-        before releasing the result. A stale sheet can only start another review.</p>
-      <p>Large files need protected temporary storage. A cancellation, failed last tag or full
-        disk must leave no partial plaintext at the destination. Locking invalidates outstanding
-        requests. The client excludes live MLS state, invitation secrets and pending attachment
-        keys from backups. Owners must separately decide which durable Archive keys to preserve.</p>
-      <p>This division gives the app one place to enforce protocol decisions. Rust and Swift
-        still share a process. A compromised process or operating system can defeat the boundary.
-        The proposed vault, key custody and restore behavior all require separate review.</p>
-    </section>
-
-    <section>
-      <h2 id="evidence">18. Evidence and limits</h2>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md">published test examples</a> make the byte
-        counts in this paper reproducible. A Swift generator uses CryptoKit and OpenSSL.
-        Rust independently checks the stored examples, verifies signatures and opens the files.
-        The examples use public test secrets.</p>
+      <h2 id="migration">20. What if we stop trusting an algorithm?</h2>
+      <p>Suppose a research result changes confidence in SHA-384. Whether AI helped
+        find it or not, the practical questions are the same. What still works?
+        How can Alice stop risky operations offline? How can Bob recognize her
+        replacement key without trusting the thing they just stopped using?</p>
+      <h3>First, limit the affected work</h3>
+      <p>Identity, document, Archive and chat versions are authenticated independently.
+        A client accepts only combinations it implements and its local policy allows.
+        A larger version number has no special authority. A peer cannot negotiate
+        a fallback. The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/transitions.md#dependency-inventory">dependency inventory</a>
+        records where a shared component crosses these boundaries.</p>
       <ul>
-        <li><strong>One key.</strong> A <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md#one-key-and-one-history">four-event example</a>
-          starts with one key, adds a site claim, installs working keys and revokes the
-          original claim. After installation the verifier refuses new owner-signed chat credentials.</li>
-        <li><strong>Three people.</strong> A <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md#from-three-keys-to-a-group">second example</a>
-          checks six chat credentials, the exact invitation, the expanded audience, a group
-          text frame and the move from one key to a separate signer. <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md#a-separate-group-with-the-same-people">Starting a separate group</a>
-          exercises two invitations and three fresh credentials. These tests cover the inputs
-          and decisions around MLS. They do not encrypt a live group conversation.</li>
-        <li><strong>Bytes.</strong> The checks cover malformed histories, stale copies, altered
-          recipient slots and files on either side of the 1 MiB chunk boundary. A test fails
-          if an unauthenticated history body reaches the event decoder.</li>
-        <li><strong>Claims.</strong> The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md#self-contained-ids-and-public-claims">eight-event example</a>
-          includes three sites, rotation, withdrawal, reissue and retirement. The tests use
-          simulated site replies. Live checks with controlled accounts remain a release test.</li>
-        <li><strong>Rotation.</strong> Rust checks the replacement credential generated by Swift.
-          The model tests that an administrator cannot change someone else’s credential, a lost
-          device stays excluded and a removal wins even when discovered on another branch.</li>
-        <li><strong>Decisions.</strong> Models exercise invitation consent, competing changes
-          in different orders, repair after a split and migration with the old hash unavailable.
-          They start with assumptions about which MLS evidence has been authenticated.</li>
-        <li><strong>Still open.</strong> The examples contain no live MLS transcript, KeyPackage
-          or Welcome. No production successor profile has been selected. Passing these checks
-          cannot establish secure erasure, crash recovery or convergence on a real network.</li>
+        <li><strong>A chat-only problem.</strong> Block C2 and its transfers. If the
+          owner and grants remain safe, preserve the comparison with Alice. Agree
+          on a fresh conversation using a separately reviewed replacement.</li>
+        <li><strong>An Archive-only problem.</strong> Stop affected file operations.
+          Issue fresh grants for the successor format. Old files retain their old
+          protection. Existing chats can continue if their dependencies remain safe.</li>
+        <li><strong>A shared failure.</strong> If SHA-384 can no longer be trusted
+          for these uses, IDs, links, signatures over digests, credential bindings
+          and file protection are all implicated. Stop all four when in doubt.</li>
       </ul>
-      <h3>What would justify a release?</h3>
-      <p>Two independent MLS providers should complete the same joins and repairs, with delayed
-        and conflicting messages at 2, 32 and 256 participants. A second history reader should
-        accept and reject the same files. Both providers should rotate a credential with a peer
-        offline and then handle simultaneous rotations. Reviewers should verify which participant can read
-        each message before, during and after a split. The implementation also needs provider
-        validation, malformed-input testing and independent security review.</p>
-      <p>The most revealing recovery test starts with two offline Macs. Give them a new profile,
-        take away the old verifier and restore an outdated backup. Can Alice and Bob still
-        establish each other’s new identities, keep the old profile blocked and tell which
-        files remain trustworthy? The design needs to pass that
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/transitions.md#required-rehearsal-before-release">migration rehearsal</a>
-        before anyone depends on it.</p>
+      <p>Blocking works locally even with the old cryptographic provider removed.
+        Recheck permissions at release. Work prepared before a block stays invalid
+        even if the block is later lifted. A stale backup cannot clear it.
+        A notice can inform a decision. No service can remotely switch off the
+        protocol, and nobody needs to check in on a schedule.</p>
+      <h3>Then establish trust again</h3>
+      <p>If the old basis for identity is unsafe, Alice creates fresh keys on a
+        trusted device with reviewed software. Bob meets her, or they use a channel
+        authenticated independently of the old system. They compare the new public
+        key and full checkpoint, replace the binding deliberately and retain the
+        old record as superseded. No operation under the old provider is required.</p>
+      <p>They revisit claims, introductions, recipients and memberships separately.
+        Nobody inherits a group role through a replacement ID. An old signature or
+        site login cannot authorize this transition. Some old objects may become
+        unrecoverable if safe validation is impossible.</p>
+      <p>There is a price for local control. A disconnected device can remain unaware
+        of a warning. A fabricated replacement can still fool people who never compare.
+        No migration protects copies already exposed. We follow the
+        <a href="https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final">NIST guidance on cryptographic agility</a>
+        by planning and <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/transitions.md#required-rehearsal-before-release">rehearsing replacement</a>
+        while the original system still works.</p>
+    </section>
 
-      <h3>Reading the specification</h3>
-      <p>This paper follows <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/README.md">revision f5187e2</a> of the design.
-        The detailed rules cover <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/history.md">identity history</a>,
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/claims.md">public claims</a>,
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/messages.md">signatures and files</a>,
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/groups.md">conversations</a>,
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/reconnect.md">reconnection</a> and
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/transitions.md">profile replacement</a>.
-        The <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/macos.md">client requirements</a> and
-        <a href="https://github.com/keys-pub/keys/blob/f5187e2cef3e905b7e1ee823a9a6a9cd7f6900ae/docs/spec/conformance/README.md">conformance examples</a> describe how to test them.</p>
+    <section>
+      <h2 id="client">21. What belongs on the Mac</h2>
+      <p>The proposed client starts with two actions, “Sign a document” and
+        “Check a signature”. Someone checking a file can skip key creation altogether.
+        Device enrollment appears when a person wants to separate their owner key
+        or start a chat. Durable file access has its own setup.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/macos.md">macOS specification</a> calls for a new
+        Rust core and a native Swift interface. Rust checks the signed bytes, applies
+        permissions, manages encrypted storage and decides what may be released.
+        Swift shows the exact operation and gathers confirmation. A narrow platform
+        interface can request a hardware signature without exporting the secret.</p>
+      <h3>What the confirmation needs to show</h3>
+      <ul>
+        <li><strong>For a signature,</strong> identify the bytes, signer, grant and
+          current status. Show how this owner became known.</li>
+        <li><strong>For a chat,</strong> show the people and expand each person’s
+          devices. Call out a newly admitted device even if the people are unchanged.</li>
+        <li><strong>For an Archive,</strong> show every selected decryption key,
+          including recovery copies and whether the sender can open the result.</li>
+        <li><strong>After a loss,</strong> distinguish a recorded withdrawal, its
+          delivery and the remaining work in each conversation.</li>
+      </ul>
+      <p>Approvals belong to the exact operation shown. A changed audience, stale
+        grant, new policy or lock invalidates affected work. A restore never resumes
+        a saved live MLS state. Reading an imported signature, claim or message
+        triggers no implicit network request.</p>
+      <p>The first acceptance test uses two disconnected Macs. Create a key, sign
+        a file and compare results. Then change one byte, restore a stale contact
+        and interrupt a write. The original data should stay safe and the reason
+        for each refusal should be visible.</p>
+    </section>
+
+    <section>
+      <h2 id="evidence">22. What has been checked, and what remains open</h2>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/README.md">specification at revision <code>bbc6058</code></a>
+        defines the proposed formats, limits and rejection rules. The paper explains
+        the decisions. There is no production client or completed security review
+        behind this draft.</p>
+      <h3>Reproducible today</h3>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/conformance/fixtures.swift">Swift generator</a>
+        uses CryptoKit and OpenSSL to produce public examples. An
+        <a href="https://github.com/keys-pub/keys/blob/bbc605856d92d3724179d267b2d9f5095f589846/docs/spec/conformance/README.md">offline Rust suite</a> checks them.
+        Start with the <a href="#signatures">first signature</a>. Follow the same
+        owner through two devices, an introduction, loss of the Mac, replacement
+        and retirement. A separate set exercises site claims.</p>
+      <p>The checks also cover encrypted files, invitations, competing removals,
+        interrupted releases and local blocks. The group tests supply authenticated
+        inputs to a model of the rules. They do not run a complete MLS conversation.
+        Site observations are simulated. All example secrets are public.</p>
+      <h3>Before anyone depends on it</h3>
+      <ol>
+        <li>Obtain independent review of the formats, threat model, provider checks,
+          privacy consequences and current standards. Reproduce the history reader
+          independently and test malformed, truncated and conflicting inputs.</li>
+        <li>Run two independent MLS implementations through offline joining,
+          multi-device loss, group expansion and partitions. Confirm which devices
+          can actually decrypt at each boundary, including after a crash.</li>
+        <li>Test real hardware, optional unlock providers, authorized site accounts,
+          local storage, deletion and recovery on a clean machine. Demonstrate
+          what is permanently lost in each failure.</li>
+        <li>Rehearse a change confined to one format. Then remove the old provider
+          entirely and establish a new identity without relying on it or a network.</li>
+      </ol>
+      <p>The simplest test remains the first one. Alice can sign a file. Bob can
+        check it offline. Neither has to set up the rest of the system.</p>
     </section>
     <footer><a href="#paper">Back to the beginning</a> · <a href="/v1/">Keys.pub Protocol 1</a></footer>
   </main>
@@ -1081,6 +930,14 @@ frame  = prefix | signature</pre>
       current?.removeAttribute('aria-current')
       current = links[index]
       current?.setAttribute('aria-current', 'location')
+      // Keep the current chapter visible on shorter desktop screens.
+      if (current && contents.open && !compact.matches) {
+        const nav = contents.parentElement
+        const view = nav.getBoundingClientRect()
+        const item = current.getBoundingClientRect()
+        if (item.top < view.top) nav.scrollTop += item.top - view.top - 12
+        if (item.bottom > view.bottom) nav.scrollTop += item.bottom - view.bottom + 12
+      }
     }
     markSection()
     addEventListener('scroll', markSection, { passive: true })
