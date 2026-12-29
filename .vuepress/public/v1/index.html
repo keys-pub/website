@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keys.pub Protocol 1</title>
+  <meta name="description" content="How the original Keys.pub protocol used a public key as its ID. Follow a signed file, a public claim and its revocation with exact bytes from the Go implementation.">
+  <style>
+    body {
+      max-width: 62rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 5rem;
+      display: grid;
+      grid-template-columns: 14rem minmax(0, 1fr);
+      gap: 3rem;
+      font-size: 1.125rem;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    nav {
+      position: sticky;
+      top: 1rem;
+      align-self: start;
+      max-height: calc(100vh - 2rem);
+      overflow: auto;
+      font-size: 1rem;
+    }
+    summary { font-weight: bold; cursor: pointer; }
+    nav ol { margin: .5rem 0; padding-left: 1.8rem; }
+    nav li { padding-block: .12rem; }
+    nav li.part { margin-top: .75rem; }
+    nav a[aria-current] { color: inherit; font-weight: bold; }
+    h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+    h1 { margin: 0 0 .25em; }
+    h2 { margin: 2em 0 .5em; }
+    h3 { margin: 1.5em 0 .5em; }
+    p { margin: .8em 0; }
+    main li + li { margin-top: .5em; }
+    [id] { scroll-margin-top: 1.5rem; }
+    code, pre { font-size: .9em; }
+    pre { white-space: pre-wrap; }
+    table { border-collapse: collapse; width: 100%; font-size: .95em; }
+    th, td { padding: .4em .6em .4em 0; text-align: left; vertical-align: top; border-bottom: 1px solid #ccc; }
+    caption { margin-bottom: .5em; text-align: left; font-style: italic; }
+    .skip:not(:focus) { position: absolute; left: -999rem; }
+    .skip:focus { position: fixed; top: .25rem; left: .25rem; z-index: 1; background: white; }
+    @media (max-width: 52rem) {
+      body { display: block; padding: 0 1rem 3rem; }
+      nav { top: 0; background: white; max-height: 75vh; margin-bottom: 1rem; border-bottom: 1px solid #ccc; }
+      nav summary, nav a { padding-block: .55rem; }
+      nav a { display: block; }
+      [id] { scroll-margin-top: 4rem; }
+    }
+    @media (max-width: 52rem) and (scripting: none) {
+      nav { position: static; max-height: none; }
+    }
+    @media print {
+      body { display: block; padding: 0; font-size: 11pt; }
+      nav, .skip, footer { display: none; }
+      h1, h2, h3, caption { break-after: avoid; }
+      tr, pre { break-inside: avoid; }
+      a { color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#paper">Skip to paper</a>
+  <nav aria-label="Table of contents">
+    <details open>
+      <summary>Contents</summary>
+      <ol>
+        <li><a href="#exchange">The first exchange</a></li>
+        <li><a href="#identity">Inside a key ID</a></li>
+        <li><a href="#conversion">Encrypting a reply</a></li>
+        <li><a href="#trust">Matching a name</a></li>
+        <li class="part"><a href="#history">One sigchain</a></li>
+        <li><a href="#statement">Statement format</a></li>
+        <li><a href="#verification">Verification order</a></li>
+        <li class="part"><a href="#claims">Two signatures</a></li>
+        <li><a href="#example">A worked example</a></li>
+        <li><a href="#lookup">Finding a claim</a></li>
+        <li><a href="#revocation">Withdrawing a claim</a></li>
+        <li class="part"><a href="#signatures">Signed documents</a></li>
+        <li><a href="#encryption">Encrypted files</a></li>
+        <li><a href="#requests">Request signatures</a></li>
+        <li><a href="#channels">A live connection</a></li>
+        <li><a href="#vault">Private storage</a></li>
+        <li class="part"><a href="#limits">Limits and tradeoffs</a></li>
+        <li><a href="#evidence">Sources and checks</a></li>
+      </ol>
+    </details>
+  </nav>
+
+  <main id="paper" tabindex="-1">
+    <header>
+      <h1>Keys.pub Protocol 1</h1>
+      <small>Historical reference · <a href="https://keys.pub/docs/specs/keys.html">Original specifications</a> · <a href="/v2/">Keys.pub Protocol 2</a></small>
+      <p>Alice gives Bob a signed file and one short line of text. From that line Bob can
+        verify the file and encrypt a reply. Neither of them needs an account on keys.pub.
+        They can do both things offline.</p>
+      <p>Later Alice wants people who know her GitHub name to find the same key.
+        She signs a public post and records where to find it in a history called a
+        <em>sigchain</em>. The key stays the same. What Bob can learn about it changes.</p>
+      <p>This paper follows that exchange through the original protocol. A
+        <a href="#example">worked example</a> shows the exact bytes of a claim and its
+        withdrawal. The name “Protocol 1” distinguishes this design from the
+        Protocol 2 draft. The original statements carry no protocol number.</p>
+    </header>
+
+    <section>
+      <h2 id="exchange">1. The first exchange</h2>
+      <p>Alice has a private key that she keeps secret and a matching public key that
+        anyone may copy. A <em>signature</em> lets Bob check that someone with the private
+        key signed the exact bytes he received. Even a change to a line ending matters.</p>
+      <ol>
+        <li>Alice signs a document. She sends the document and a separate signature.</li>
+        <li>Bob gets Alice’s key identifier, or <code>kid</code>, in person. He saves the
+          whole string beside her name.</li>
+        <li>Bob decodes the public key from that string and checks the signature against
+          the document. He also checks that the signer matches the key he saved for Alice.</li>
+      </ol>
+      <p>Why the last check? A stranger could sign a different document with a different key.
+        A successful verification would tell Bob exactly which key signed that document.
+        Their earlier exchange tells him why he can call that key Alice’s.</p>
+      <p>If Bob only wants to read and verify, he needs no private key. If he wants Alice
+        to recognize his replies, he can give her an identifier of his own.</p>
+    </section>
+
+    <section>
+      <h2 id="identity">2. Inside a key ID</h2>
+      <p>Here is the complete identifier for the public test key used throughout this paper.
+        The private seed is published too. No one should use this key for real data.</p>
+      <pre><code id="example-kid">kex1qwss00lnecgtu8tsm5vwwj7qn9n7f43snwjs6hcamjrxgyj4xxuqst6tvq</code></pre>
+      <p>Protocol 1 uses <a href="https://bips.dev/173/">Bech32</a> to write
+        <a href="https://keys.pub/docs/specs/keys.html#key-identifiers">key identifiers</a>.
+        All 32 bytes of the public key are there. Decoding them requires no directory
+        lookup. A fingerprint would give Bob a value to compare with a key obtained elsewhere.</p>
+      <table>
+        <caption>The 62 characters in this identifier</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col">Length</th><th scope="col">Meaning</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>kex</code></th><td>3</td><td>The EdX25519 key type.</td></tr>
+          <tr><th scope="row"><code>1</code></th><td>1</td><td>The Bech32 separator. It carries no version information.</td></tr>
+          <tr><th scope="row">Key data</th><td>52</td><td>Five bits per character, padded at the end to fit 256 bits.</td></tr>
+          <tr><th scope="row">Checksum</th><td>6</td><td>Helps detect copying mistakes in the prefix and data.</td></tr>
+        </tbody>
+      </table>
+      <p>After checking the encoding, the
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/edx25519.go#L142-L161">key reader</a> requires the expected prefix
+        and a 32-byte value. For this <code>kex</code> the Ed25519 verification key,
+        written in hexadecimal, is</p>
+      <pre><code id="example-pk">03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8</code></pre>
+      <p>Anyone can generate a correctly checksummed ID. The checksum says nothing about
+        the person who handed it to Bob.</p>
+    </section>
+
+    <section>
+      <h2 id="conversion">3. How one ID also encrypts a reply</h2>
+      <p>Bob now wants to return a confidential note. A signature leaves the note readable,
+        so he needs an encryption key for Alice. He already has enough information.</p>
+      <p><a href="https://keys.pub/docs/specs/keys.html#edx25519">EdX25519</a> is the name
+        the protocol gives this combination. Ed25519 handles signatures. A
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/edx25519.go#L215-L226">public conversion</a> gives Bob the
+        corresponding X25519 public key for key agreement. Alice derives the matching private
+        key locally. Bob can address an encrypted message to her without receiving a second ID.</p>
+      <p>For the example, the converted public bytes and their Bech32 encoding are</p>
+      <pre><code id="example-xpk">4701d08488451f545a409fb58ae3e58581ca40ac3f7f114698cd71deac73ca01</code>
+<code id="example-kbx">kbx1guqappygg504gkjqn76c4cl9skqu5s9v8al3z35ce4caatrnegqscphyrr</code></pre>
+      <p>The data and checksum both changed. Editing the prefix would give the wrong result.
+        A <a href="https://keys.pub/docs/specs/keys.html#x25519"><code>kbx</code> ID</a>
+        can also represent an independently generated X25519 key. It is sufficient for
+        encryption alone. A verifier needs the signing key to check a signature.</p>
+      <p>This convenience couples the roles. Alice can back up one secret for both uses.
+        Someone who obtains that secret gains both capabilities. Replacing the signing key
+        changes the <code>kex</code> string that Bob saved.</p>
+    </section>
+
+    <section>
+      <h2 id="trust">4. Matching a name to a key</h2>
+      <p>Suppose Bob has never met Alice. He knows her GitHub login and finds a key when
+        he searches for it. Now the order is reversed. Bob has a name he recognizes and a key
+        he has yet to check.</p>
+      <table>
+        <caption>What each observation gives Bob</caption>
+        <thead><tr><th scope="col">Observation</th><th scope="col">What Bob learned</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Directory result</th><td>Someone indexed a candidate key under that name.</td></tr>
+          <tr><th scope="row">Valid signature</th><td>The holder of the key signed these bytes.</td></tr>
+          <tr><th scope="row">Matching public post</th><td>The service displayed the signed claim under that account when Bob checked.</td></tr>
+          <tr><th scope="row">Verified history</th><td>The key published that claim and has not withdrawn it in the history Bob holds.</td></tr>
+          <tr><th scope="row">Independent comparison</th><td>The person Bob recognizes gave him this same identifier.</td></tr>
+        </tbody>
+      </table>
+      <p>The <a href="https://keys.pub/docs/webapi/user.html">directory documentation</a>
+        encourages a second check with the site. Accepting a search result alone would let
+        the directory decide which key Bob uses. Checking a post still depends on the service
+        reporting its owner and contents correctly.</p>
+    </section>
+
+    <section>
+      <h2 id="history">5. One key, one sigchain</h2>
+      <p>Alice can sign any number of documents without publishing a history. Her
+        <a href="https://keys.pub/docs/specs/sigchain.html">sigchain</a> is for statements
+        that belong together in a particular order. Each entry carries a signature from
+        the same key. The first entry can be a claim. There is no separate registration
+        statement to sign before it.</p>
+      <ol>
+        <li>The first statement has sequence number <code>1</code>. It omits the
+          predecessor field, <code>prev</code>.</li>
+        <li>For the next entry, Alice hashes the complete signed bytes of entry 1 with
+          SHA-256. She puts that 32-byte digest into <code>prev</code>, sets
+          <code>seq</code> to <code>2</code> and signs the new statement.</li>
+        <li>For each later statement, Bob checks the expected key, signature, next
+          number and hash of the preceding signed statement. He checks any revocation
+          against entries he has already accepted.</li>
+      </ol>
+      <p>A <em>hash</em> is a compact value computed from the bytes. Changing a recorded
+        entry changes the value Bob expects in its successor. The sequence number also
+        tells him when an entry in the middle is missing. The
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/sigchain.go#L235-L283">chain checks</a> only cover the entries
+        Bob receives.</p>
+      <p>Suppose he receives just entry 1. The chain may really end there. It may also
+        have a second entry withdrawing the claim. Both situations give him exactly the
+        same first entry. Saving the newest number and hash he has seen helps him
+        recognize a later response that goes backwards.</p>
+    </section>
+
+    <section>
+      <h2 id="statement">6. What exactly gets signed?</h2>
+      <p>The original format uses compact JSON. The signature occupies the first field
+        in the object. To sign it, Alice writes that field with an empty string, signs
+        the resulting bytes with Ed25519, then inserts the encoded signature between
+        the empty quotation marks.</p>
+      <table>
+        <caption>Field order in the Go writer, omitting fields with no value</caption>
+        <thead><tr><th scope="col">Field</th><th scope="col">Contents</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>.sig</code></th><td>Empty during signing. Then 64 signature bytes in 88 characters of padded Base64.</td></tr>
+          <tr><th scope="row"><code>data</code></th><td>Optional payload bytes in Base64. A user claim encodes a second, smaller JSON object here.</td></tr>
+          <tr><th scope="row"><code>kid</code></th><td>Identifier of the signing key.</td></tr>
+          <tr><th scope="row"><code>nonce</code></th><td>Optional bytes in Base64, supported by the general writer. The example omits them.</td></tr>
+          <tr><th scope="row"><code>prev</code></th><td>Base64 of the previous signed statement’s SHA-256 digest, starting at entry 2.</td></tr>
+          <tr><th scope="row"><code>revoke</code></th><td>Earlier sequence number withdrawn by this statement, when present.</td></tr>
+          <tr><th scope="row"><code>seq</code></th><td>Position in the chain, counted from 1.</td></tr>
+          <tr><th scope="row"><code>ts</code></th><td>Optional time in Unix milliseconds supplied by the signer.</td></tr>
+          <tr><th scope="row"><code>type</code></th><td>Optional label, such as <code>user</code> or <code>revoke</code>.</td></tr>
+        </tbody>
+      </table>
+      <p>Base64 lets JSON carry arbitrary bytes. It offers no secrecy. Anyone who has
+        the statement can read a public claim, including its URL.</p>
+      <p>The <a href="https://keys.pub/docs/specs/sigchain.html#format">original format
+        sketch</a> shows <code>kid</code> before <code>data</code> in one example.
+        The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/statement.go#L170-L202">Go serializer</a> writes
+        <code>data</code> first when present, as in the signing example. This paper
+        uses the bytes emitted by that serializer. Reordering properties, adding spaces
+        or pretty-printing the JSON changes the input to verification.</p>
+    </section>
+
+    <section>
+      <h2 id="verification">7. Why bytes 9 through 96?</h2>
+      <p>The first nine bytes of the signed statement spell <code>{".sig":"</code>.
+        The next 88 bytes hold the Base64 signature. The closing quote is at offset 97,
+        counting the first byte as zero. The
+        <a href="https://keys.pub/docs/specs/sigchain.html#verifying-the-signature">published rule</a>
+        uses a half-open range, so byte 97 stays in the message.</p>
+      <pre>encoded signature   b[9:97]
+input to Ed25519    b[:9] joined to b[97:]</pre>
+      <p>Both quotes survive. Bob recovers the exact object that Alice signed, with
+        <code>".sig":""</code> at the front. A signature field of fixed width makes
+        this step possible without searching for a delimiter or interpreting the payload.</p>
+
+      <h3>Where does Bob get the verification key?</h3>
+      <p>With a known key Bob can check the reconstructed bytes directly. A general
+        reader also needs to know who signed the statement. The <code>kid</code> sits
+        inside the JSON, after a payload of variable length.</p>
+      <ol>
+        <li>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/statement.go#L205-L248">Go reader</a> checks the length,
+          extracts the fixed slice and decodes the signature.</li>
+        <li>It decodes the still unverified JSON to obtain the fields, including
+          <code>kid</code>. It compares the decoded signature field with the bytes
+          extracted from the front.</li>
+        <li>It <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/statement.go#L102-L133">serializes the fields again</a>
+          with an empty signature. It requires the result to equal the reconstructed
+          input byte for byte, then verifies the signature with the candidate key.</li>
+        <li>The chain reader separately checks that this is the key and position
+          it expected. Only then can the statement affect the history.</li>
+      </ol>
+      <p>The comparison ties the meaning read by the parser to a particular sequence of
+        bytes. It also explains the design tradeoff. The fixed slice solves signature
+        extraction, while the general reader still decodes the object before authentication.
+        <a href="/v2/#verification">Protocol 2</a> puts the key ID and profile in a fixed
+        header and the signature at the end, so the history body can wait.</p>
+    </section>
+
+    <section>
+      <h2 id="claims">8. One claim, two signatures</h2>
+      <p>Alice wants to link her key to a public account. Why sign twice? She can
+        write the proof before she knows the address of the post. Once the service
+        assigns the address, she can sign where Bob should look.</p>
+      <ol>
+        <li><strong>On the site</strong>, Alice signs a compact object containing
+          <code>k</code> for the key ID, <code>n</code> for the account name and
+          <code>sr</code> for the service. She publishes the signed text where
+          the account controls the content.</li>
+        <li><strong>In the sigchain</strong>, Alice adds <code>sq</code> for the
+          sequence number and <code>u</code> for the URL. She puts this longer object
+          into the <code>data</code> of a <code>user</code> statement and signs the
+          entire outer statement. Its <code>seq</code> matches the inner <code>sq</code>.</li>
+      </ol>
+      <p>The first signature travels with a post. The second binds the location to
+        a point in the history. Bob checks that both describe the same key, name and
+        service. If the chain says <code>github</code>, a verified post for an HTTPS
+        domain cannot satisfy it, even when both signatures verify under Alice’s key.</p>
+
+      <h3>How the location is checked</h3>
+      <p>For GitHub the <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/validate/github.go#L21-L72">URL validator</a>
+        expects <code>https://gist.github.com/name/id</code> and derives an API request
+        from the Gist ID. The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/services/github.go#L27-L55">GitHub reader</a>
+        compares the normalized owner login with the claimed name and checks the signed
+        text in the first file it encounters. A single-file Gist avoids ambiguity. The
+        signed name is a login, so a later rename matters.</p>
+      <p>For an HTTPS domain the <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/validate/https.go#L50-L73">permitted paths</a>
+        are <code>/keyspub.txt</code> and <code>/.well-known/keyspub.txt</code> on
+        that host. The <a href="https://keys.pub/docs/specs/user.html">historical
+        instructions</a> also describe posts on Twitter and Reddit. Each service has
+        its own rules for deciding who controls a resource.</p>
+    </section>
+
+    <section>
+      <h2 id="example">9. A signed claim, byte for byte</h2>
+      <p>For a reproducible example, Alice uses the HTTPS service and the reserved
+        name <code>example.org</code>. Everything here was generated offline with the
+        original Go library. No proof was posted to that domain. The seed is the 32
+        consecutive bytes from <code>00</code> through <code>1f</code> in hexadecimal.
+        Anyone can reproduce these signatures.</p>
+
+      <h3>The text on the site</h3>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/user.go#L46-L65">short form</a> takes 101 bytes.
+        It contains neither a URL nor a sequence number.</p>
+      <pre><code id="example-public">{"k":"kex1qwss00lnecgtu8tsm5vwwj7qn9n7f43snwjs6hcamjrxgyj4xxuqst6tvq","n":"example.org","sr":"https"}</code></pre>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/user.go#L232-L292">proof writer</a> puts a 64-byte
+        Ed25519 signature before these bytes. It uses Saltpack armor to make that
+        sequence printable. Armor is a text encoding here. The signed data inside it
+        has a different layout from a <a href="#signatures">signed document</a>.</p>
+      <pre><code id="example-post">BEGIN MESSAGE.
+bAGyLj0rsAgHGiw wRZfGnjoeOpoZri hcyyOS8dANK1Rpf cLJ1O4H4nYdl46d
+a2Sf5NfJYh2ZsZW N4WRSNJcJGyTCKq 6Xr2MZHgg6vr16t JydfQISMbdx570C
+THgZTxYcMD9855j HhEEp4VoxRFyWq7 jnwsdXhrJSy3gEr 2IL1upoCubLYKa4
+Kb5JYl340gLJKOc bBOQ4FWFEibrPL7 VlukO8nsqNlV.
+END MESSAGE.</code></pre>
+
+      <h3>The record in the history</h3>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/user.go#L199-L230">claim writer</a> now knows the
+        address. Decoding the first statement’s <code>data</code> field gives these
+        158 bytes, including the sequence number and location.</p>
+      <pre><code id="example-data">{"k":"kex1qwss00lnecgtu8tsm5vwwj7qn9n7f43snwjs6hcamjrxgyj4xxuqst6tvq","n":"example.org","sq":1,"sr":"https","u":"https://example.org/.well-known/keyspub.txt"}</code></pre>
+      <p>Alice signs a 345-byte object with an empty signature field. Inserting the
+        88 characters produces this 433-byte statement. Long lines wrap on screen.
+        The JSON records contain no newlines or trailing spaces.</p>
+      <pre><code id="example-signed">{".sig":"VVPXEhufZje2LIHVrIiqsR8UfBAoAwc4C7w4KbOX0QlyTlpMILAbbBA1JI2O0v5TGtJR98aAiNGOZlLJdpUiAQ==","data":"eyJrIjoia2V4MXF3c3MwMGxuZWNndHU4dHNtNXZ3d2o3cW45bjdmNDNzbndqczZoY2FtanJ4Z3lqNHh4dXFzdDZ0dnEiLCJuIjoiZXhhbXBsZS5vcmciLCJzcSI6MSwic3IiOiJodHRwcyIsInUiOiJodHRwczovL2V4YW1wbGUub3JnLy53ZWxsLWtub3duL2tleXNwdWIudHh0In0=","kid":"kex1qwss00lnecgtu8tsm5vwwj7qn9n7f43snwjs6hcamjrxgyj4xxuqst6tvq","seq":1,"ts":1700000000000,"type":"user"}</code></pre>
+      <details>
+        <summary>Show the exact input to each signature check</summary>
+        <p>For the site post, the first 64 bytes inside the armor have the following
+          Base64 representation. Verify them against the 101-byte short form above.</p>
+        <pre><code id="example-proof-sig">nLsXWoMO++DbOBpDV6e9ZooNtP7QzGZFIi3KasR/jLHZ5uakq2tnpdKERc9LOVMaY5JdZR7qTqXVzBOIqvYyCA==</code></pre>
+        <p>For the chain entry, decode the value of <code>.sig</code> and verify it
+          against the following 345 bytes. Both checks use the
+          <a href="#identity">same Ed25519 public key</a>.</p>
+        <pre><code id="example-unsigned">{".sig":"","data":"eyJrIjoia2V4MXF3c3MwMGxuZWNndHU4dHNtNXZ3d2o3cW45bjdmNDNzbndqczZoY2FtanJ4Z3lqNHh4dXFzdDZ0dnEiLCJuIjoiZXhhbXBsZS5vcmciLCJzcSI6MSwic3IiOiJodHRwcyIsInUiOiJodHRwczovL2V4YW1wbGUub3JnLy53ZWxsLWtub3duL2tleXNwdWIudHh0In0=","kid":"kex1qwss00lnecgtu8tsm5vwwj7qn9n7f43snwjs6hcamjrxgyj4xxuqst6tvq","seq":1,"ts":1700000000000,"type":"user"}</code></pre>
+      </details>
+      <p>The <code>ts</code> value is a fixed example time. The signature protects
+        what Alice wrote about the time. An independent clock never certified it.</p>
+    </section>
+
+    <section>
+      <h2 id="lookup">10. How Bob checks a claim</h2>
+      <p>Bob could receive the identifier and history directly. The published
+        <a href="https://keys.pub/docs/webapi/user.html">user API</a> also indexed
+        public claims by name. The
+        <a href="https://keys.pub/docs/webapi/sigchain.html">sigchain API</a>
+        stored the signed statements. They served different purposes.</p>
+      <table>
+        <caption>Requests in the original directory protocol</caption>
+        <thead><tr><th scope="col">Request</th><th scope="col">Purpose</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>GET /user/search?q=…</code></th><td>Find candidates by name or service. The optional <code>limit</code> bounds results.</td></tr>
+          <tr><th scope="row"><code>GET /user/:kid</code></th><td>Look up the directory’s account record for a known key.</td></tr>
+          <tr><th scope="row"><code>GET /sigchain/:kid</code></th><td>Fetch the key ID and an array of signed statements.</td></tr>
+          <tr><th scope="row"><code>PUT /sigchain/:kid/:seq</code></th><td>Publish the signed entry at a particular position. The API specifies a 16 KB limit and a 409 response for an occupied position.</td></tr>
+        </tbody>
+      </table>
+      <p>For the worked example Bob can perform the first three checks from a saved copy.
+        The last step needs a fresh response from the site.</p>
+      <ol>
+        <li>Start with the expected <code>kid</code>. Replay the chain from entry 1.
+          Check each signature and predecessor, including any withdrawals.</li>
+        <li>Find the active <code>user</code> record. Compare its inner key and sequence
+          with the outer signer and position. Check the service, name and allowed URL.</li>
+        <li>Given a copy of the post, decode its armor and verify the signed bytes
+          under the same key. Compare the three signed fields with the claim.</li>
+        <li>To check current publication, retrieve the resource using the service’s
+          rules. Check account ownership where the service supplies it and repeat
+          the proof check on what the service actually returned.</li>
+      </ol>
+      <p>A saved post lets Bob check a signature while offline. It cannot tell him
+        whether the site still serves those bytes. Likewise, a directory’s cached
+        verification status reports what the directory observed. The
+        <a href="https://keys.pub/docs/specs/user.html#verify">original verification
+        procedure</a> describes checking the source directly.</p>
+    </section>
+
+    <section>
+      <h2 id="revocation">11. Withdrawing a claim</h2>
+      <p>Alice gives up the domain. She can remove the file while she still controls it.
+        Even after losing access, she can use her signing key to publish a second
+        statement that withdraws entry 1.</p>
+      <p>To link the second statement to the first, Alice hashes all 433 bytes of the
+        <a href="#example-signed">signed record</a>, including its signature. The
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/sigchain.go#L123-L131">SHA-256 digest</a>, in Base64, is</p>
+      <pre><code id="example-hash">q3tA6hmvmUlp6+QHWZy6lgYXMuq8Mgbu8g0mg40Jlsc=</code></pre>
+      <p>Here is the complete 259-byte withdrawal produced by the
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/sigchain.go#L179-L232">revocation writer</a>. The digest is
+        <code>prev</code>. The new entry is <code>seq</code> 2 and its target is
+        <code>revoke</code> 1.</p>
+      <pre><code id="example-revoked">{".sig":"KFvUFE0qCc3eWQ3LCU1/0jp2DzMezYlbr6MIWf+SSDt7bO3ITHGQTGeMzt4KmWdaW1NszOJyGV5OiV66HCbLBw==","kid":"kex1qwss00lnecgtu8tsm5vwwj7qn9n7f43snwjs6hcamjrxgyj4xxuqst6tvq","prev":"q3tA6hmvmUlp6+QHWZy6lgYXMuq8Mgbu8g0mg40Jlsc=","revoke":1,"seq":2,"type":"revoke"}</code></pre>
+      <p>The signature check for entry 1 still succeeds. Bob keeps it to verify the
+        link from entry 2. After applying both entries, he has no active user claim
+        for this key.</p>
+      <table>
+        <caption>Two kinds of evidence can change independently</caption>
+        <thead><tr><th scope="col">What Bob has</th><th scope="col">What he can conclude</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Entry 1 and a matching live post</th><td>The site supports the claim at check time. A later entry could still be missing.</td></tr>
+          <tr><th scope="row">Entry 1 and no matching post</th><td>Current control is unconfirmed. A deletion, outage or change of account can interrupt verification.</td></tr>
+          <tr><th scope="row">Entries 1 and 2, with or without the post</th><td>The signing key withdrew the claim. An old post cannot restore it.</td></tr>
+        </tbody>
+      </table>
+      <p>A withdrawal targets an earlier statement. It cannot target itself, a future
+        position or another withdrawal. The
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/sigchain.go#L264-L302">Go lookup</a> stops at the newest
+        <code>user</code> statement. If it was revoked, an older claim does not
+        reappear. The claim writer permits a new user claim once the active one
+        has been withdrawn.</p>
+      <p>Withdrawing a claim leaves the key itself usable. The operation cannot
+        remove public copies, undo a document signature or recover a lost private key.</p>
+    </section>
+
+    <section>
+      <h2 id="signatures">12. Back to the signed document</h2>
+      <p>Bob now knows what connects Alice’s name to a key. He still needs to verify
+        the particular document she sent. Posting a claim never signed her document,
+        and signing a document never appended an entry to her sigchain.</p>
+      <p>Protocol 1 uses <a href="https://keys.pub/docs/lib/saltpack.html">Saltpack</a>
+        for portable signed messages. An <em>attached</em> signature travels in the
+        same object as the content. With a <em>detached</em> signature, Bob needs the
+        separate signature and the exact original file. He can read the file in its
+        ordinary format before verification, so he has to keep track of its status.</p>
+      <p>For example, Alice might send <code>report.pdf</code> and
+        <code>report.pdf.sig</code>. Bob supplies both to a verifier. After checking
+        the signature, he compares the returned signer with Alice’s saved
+        <code>kex</code>. A matching name on the file would be insufficient.</p>
+
+      <h3>Three formats use the same signing key</h3>
+      <table>
+        <caption>Where to look for the signed bytes</caption>
+        <thead><tr><th scope="col">Object</th><th scope="col">Verification input</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Public post</th><td>Short JSON after the 64-byte signature inside the armor.</td></tr>
+          <tr><th scope="row">Sigchain statement</th><td>Exact compact JSON with the <code>.sig</code> string emptied.</td></tr>
+          <tr><th scope="row">Document</th><td>The signed input specified by the Saltpack packet version and attached or detached mode.</td></tr>
+        </tbody>
+      </table>
+      <p>The <a href="https://keys.pub/docs/cli/sign.html">signing guide</a> describes
+        armored detached output for files, armored attached output for standard input,
+        and Saltpack version 2. In the cited Go revision, the
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/saltpack/sign.go#L15-L45">in-memory functions</a> select
+        <a href="https://saltpack.org/signing-format-v2">Saltpack 2</a>, while
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/saltpack/sign.go#L115-L126">the streaming writer</a> selects
+        <a href="https://saltpack.org/signing-format-v1">Saltpack 1</a>. The
+        <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/saltpack/saltpack.go#L43-L50">signing reader</a> accepts both
+        major versions. The packet version belongs to Saltpack, independently of the
+        Keys.pub protocol number.</p>
+    </section>
+
+    <section>
+      <h2 id="encryption">13. One encrypted file for several people</h2>
+      <p>Bob wants Alice and Carol to read the same report. Once he has their keys,
+        he can encrypt it while both are offline. He can send the resulting file by
+        email, put it on a disk or give each recipient the same download link.</p>
+      <ol>
+        <li>Bob obtains an X25519 public key for each recipient, converting a
+          <code>kex</code> where needed.</li>
+        <li>Saltpack creates a fresh symmetric key for the message. The header
+          carries a protected copy of that key for each recipient.</li>
+        <li>Bob encrypts the file content once with the message key. Each recipient
+          uses their own private key to recover the message key and read the content.</li>
+      </ol>
+      <p>In <a href="https://saltpack.org/encryption-format-v2">Saltpack 2 encryption</a>
+        and <a href="https://saltpack.org/signcryption-format">signcryption</a>,
+        authenticated packets carry up to 1 MiB of plaintext each. An authenticated
+        final flag marks the end. Bob’s reader needs to reach and verify that end
+        before treating a file as complete.</p>
+
+      <h3>Will Alice know who sent it?</h3>
+      <p>The <a href="https://keys.pub/docs/cli/encrypt.html">documented command defaults</a>
+        use anonymous encryption when Bob supplies no sender. Alice can read the file,
+        but she has no signature identifying Bob. If he supplies his signing key,
+        the default uses signcryption and includes him among the recipients so he can
+        open his own copy. Alice compares the verified sender with Bob’s key.</p>
+      <p>Years later, Alice can still open the file with her saved private key.
+        That is useful for an archive. It also means that a later loss of control
+        of that key can expose earlier saved ciphertext. Deleting a claim or sending
+        a new file to fewer recipients cannot take back a copy Carol already has.</p>
+      <p>Each file carries its own recipient choices. Sending to three people creates
+        no persistent group, ordered membership changes or shared conversation state.</p>
+    </section>
+
+    <section>
+      <h2 id="requests">14. Signing a request to a server</h2>
+      <p>A statement may stay valid for years. A server accepting a request to
+        change private storage has another question to answer. Has it already carried
+        out this particular request?</p>
+      <p>For endpoints requiring <a href="https://keys.pub/docs/webapi/auth.html">signed
+        HTTP requests</a>, the client includes a time and a fresh random value called
+        a <em>nonce</em> in the URL. It signs three comma-separated fields. The first
+        line below describes the input and the second shows the header format.</p>
+      <pre>method,canonicalURL,contentHash
+Authorization: kid:base64Signature</pre>
+      <ul>
+        <li>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/http/auth.go#L33-L81">Go sender</a> adds
+          <code>nonce</code> and <code>ts</code> to the query, encodes the parameters
+          and uses the resulting full URL. It writes the time in Unix milliseconds.</li>
+        <li>For a nonempty body, <code>contentHash</code> is the Base64 encoding of
+          its SHA-256 digest. For an empty body the last field is empty, leaving
+          the trailing comma in the signed input.</li>
+        <li>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/http/auth.go#L109-L190">verifier</a> checks the
+          signature and expected key where specified, rejects a time more than
+          30 minutes from its clock and requires a nonce check. The API describes
+          remembering used nonces for up to an hour.</li>
+      </ul>
+      <p>Remembering nonces gives the time check a purpose beyond limiting how old
+        a request can be. A second copy can arrive well inside the time window.
+        The server needs that memory to recognize it.</p>
+      <p>The signed body of a public sigchain upload and a signed HTTP request
+        are separate objects. A stored statement can be verified long after the
+        request that delivered it has expired.</p>
+    </section>
+
+    <section>
+      <h2 id="channels">15. When both peers are online</h2>
+      <p>For a live exchange, Alice and Bob can agree on temporary session keys.
+        They must already know one another’s static X25519 public keys. The
+        <a href="https://keys.pub/docs/lib/noise.html">Noise integration</a> uses
+        the <a href="https://noiseprotocol.org/noise.html">KK handshake</a>.
+        Each K means that one party’s static public key is known to the other
+        before the exchange.</p>
+      <ol>
+        <li>Alice starts the handshake with fresh temporary key material.
+          Bob reads her first message.</li>
+        <li>Bob sends his response with fresh material of his own. Alice reads it.</li>
+        <li>On completion, each peer has separate cipher state for sending and
+          receiving. They protect subsequent traffic in order.</li>
+      </ol>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/noise/noise.go#L48-L66">Go configuration</a> combines
+        Curve25519, ChaCha20-Poly1305 and BLAKE2b. It binds the text
+        <code>keys.pub/1.0</code> into the handshake as a prologue, a shared label
+        both sides supply before the exchange.</p>
+      <p>Traffic after the handshake can have forward secrecy when the peers erase
+        temporary secrets. The first outgoing message precedes Bob’s fresh contribution.
+        A saved Saltpack file is independent of this session and retains its own
+        decryption rules.</p>
+
+      <h3>How the peers find each other</h3>
+      <p>The preliminary <a href="https://keys.pub/docs/specs/wormhole.html">Wormhole
+        design</a> used STUN to learn a public network address. The peers exchanged
+        signed, encrypted offers and answers through a rendezvous service under
+        <code>/disco/</code>, attempted a direct SCTP connection and then ran Noise.
+        A firewall or address translator could prevent the connection. This design
+        required two available peers and provided no offline inbox.</p>
+    </section>
+
+    <section>
+      <h2 id="vault">16. Private storage and synchronization</h2>
+      <p>Alice’s sigchain is designed for other people to read. Her saved passwords
+        and private keys have different requirements. The
+        <a href="https://keys.pub/docs/specs/vault.html">experimental vault design</a>
+        kept an encrypted database with a private history of changes. It could operate
+        locally without uploading that history.</p>
+      <p>A master key encrypted the entries. Each unlock method protected a copy
+        of the master key with a <em>key encryption key</em>. Alice could add a new
+        way to unlock the same database without encrypting every entry again.
+        Some information required for unlocking, including salts, stayed visible.</p>
+
+      <h3>Three separate authorizations</h3>
+      <ol>
+        <li><strong>Access on this computer.</strong> The
+          <a href="https://keys.pub/docs/specs/service.html">local service</a> accepted
+          gRPC over HTTPS on <code>127.0.0.1:22405</code>. A successful setup or
+          unlock returned an <a href="https://keys.pub/docs/specs/auth.html">in-memory
+          authorization token</a>. Locking the service or stopping it invalidated
+          that token.</li>
+        <li><strong>Optional remote sync.</strong> The design derived a separate
+          EdX25519 key with HKDF from the master key and a random 32-byte salt.
+          The client protected the changes again and used signed requests to the
+          <a href="https://keys.pub/docs/webapi/vault.html">vault API</a>.
+          It pushed local changes, pulled entries after its saved index, including
+          its own uploads, and saved the returned position.</li>
+        <li><strong>Connecting another device.</strong> A short-lived phrase gave
+          the second device access to a protected copy of the sync key and salt.
+          The vault design requested a five-minute lifetime or first retrieval,
+          whichever came first. The general
+          <a href="https://keys.pub/docs/webapi/share.html">share API</a> allowed
+          up to 512 bytes and at most 15 minutes.</li>
+      </ol>
+      <p>The sync index reports the order in which a server received changes.
+        The sigchain sequence records statements authorized by a signing key.
+        Publishing a contact’s history never requires publishing a vault or
+        its synchronization credentials.</p>
+    </section>
+
+    <section>
+      <h2 id="limits">17. What changes, and what stays true?</h2>
+      <p>Consider what Bob can check after a year offline. He still has Alice’s
+        identifier, the signed report, an encrypted reply and a saved claim.
+        Time affects each of them differently.</p>
+      <ul>
+        <li><strong>The report.</strong> Bob can still verify its bytes against the
+          key he saved. A valid signature alone cannot establish when it was created
+          or whether Alice still controls that key.</li>
+        <li><strong>The reply.</strong> A recipient with the matching private key
+          can reopen it. A later replacement key cannot make old copies disappear.</li>
+        <li><strong>The name.</strong> Bob can check a saved proof and replay the
+          history he has. He needs new evidence to learn about a removal, rename or
+          later revocation that he missed.</li>
+        <li><strong>The identity.</strong> Alice may give Bob a new key. Its ID
+          necessarily changes. If the old secret was compromised, a statement signed
+          only by that secret cannot settle who should control the replacement.</li>
+      </ul>
+      <p>Two different histories can each have valid signatures from the same key.
+        Once Bob sees them together he can detect where they differ. Neither a
+        sequence number nor a claimed time tells him which branch reflects Alice’s
+        intentions. A directory that accepts one entry at each position can order
+        its own copy. That is a property of that directory.</p>
+
+      <h3>What Protocol 2 carries forward</h3>
+      <p><a href="/v2/#exchange">Keys.pub Protocol 2</a> starts with one signing key
+        and a single history. It keeps the option to exchange public keys directly,
+        publish a claim and check a signature offline. It changes the bytes and
+        the decisions those bytes authorize.</p>
+      <p>A <a href="/v2/#one-id">stable owner fingerprint</a> can survive a change
+        of working keys. A self-contained contact carries the public keys needed
+        for verification. A <a href="/v2/#conversation">conversation</a> has its
+        own changing membership and short-lived secrets. A
+        <a href="/v2/#archive">portable archive</a> keeps durable access separate.
+        The new design still requires an independent comparison after owner compromise.
+        No Protocol 1 key or claim automatically establishes trust in Protocol 2.</p>
+    </section>
+
+    <section>
+      <h2 id="evidence">18. Sources and checks</h2>
+      <p>“Protocol 1” is a retrospective name for the original key, statement and
+        exchange formats. This paper uses the
+        <a href="https://github.com/keys-pub/website/blob/453592956c03fee379746e88c38fe54a0c534338/docs/specs/sigchain.md">archived specification</a> and the
+        <a href="https://github.com/keys-pub/keys/tree/58c0215c689d4a9b97d370092fc34667ae8432c8">Go library at revision 58c0215</a>.
+        Where examples disagree about the spelling of a record, the worked example
+        follows the library. The linked API descriptions record historical behavior.
+        Availability of a particular endpoint or third-party service can change.</p>
+
+      <h3>Reproduce the example offline</h3>
+      <ol>
+        <li>Use <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/edx25519.go#L255-L262"><code>NewEdX25519KeyFromSeed</code></a>
+          with the public test bytes in <a href="#example">section 9</a>.
+          Compare the two IDs and both public keys in sections 2 and 3.</li>
+        <li>Create an empty sigchain for that key. Use
+          <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/user.go#L123-L165"><code>NewForSigning</code></a>
+          for service <code>https</code> and name <code>example.org</code>.
+          Sign the short form. Build the full user record with the displayed
+          URL and sequence 1. Check the armored message against it.</li>
+        <li>Use <code>user.NewSigchainStatement</code> with Unix time
+          <code>1700000000</code> seconds. Add the statement and compare its exact
+          bytes to the displayed JSON. Call <code>Revoke(1, key)</code> and compare
+          the second statement.</li>
+        <li>Read both JSON records into a fresh chain one at a time. Verify the
+          signed proof against the first active user. After the second entry,
+          <a href="https://github.com/keys-pub/keys/blob/58c0215c689d4a9b97d370092fc34667ae8432c8/user/user.go#L295-L311"><code>FindInSigchain</code></a>
+          should return no active user.</li>
+      </ol>
+      <p>These checks cover key conversion, signatures, serialization, linking and
+        claim withdrawal for one public example. They establish no connection to
+        the real domain. They also leave deployment behavior, private-key storage
+        and availability outside the example.</p>
+      <p>For the successor design, start with
+        <a href="/v2/#origins">what changed in Keys.pub Protocol 2</a>.</p>
+    </section>
+    <footer><a href="#paper">Back to the beginning</a> · <a href="/v2/">Keys.pub Protocol 2</a></footer>
+  </main>
+
+  <script>
+    // The complete contents and all links also work without scripting.
+    const contents = document.querySelector('nav details')
+    const compact = matchMedia('(max-width: 52rem)')
+    const links = [...contents.querySelectorAll('a')]
+    const headings = links.map(link => document.getElementById(link.hash.slice(1)))
+
+    function fitContents() {
+      contents.open = !compact.matches
+    }
+    fitContents()
+    compact.addEventListener('change', fitContents)
+    contents.addEventListener('click', event => {
+      if (compact.matches && event.target.closest('a')) contents.open = false
+    })
+
+    let current
+    function markSection() {
+      const index = headings.findLastIndex(heading => heading.getBoundingClientRect().top <= 100)
+      if (current === links[index]) return
+      current?.removeAttribute('aria-current')
+      current = links[index]
+      current?.setAttribute('aria-current', 'location')
+    }
+    markSection()
+    addEventListener('scroll', markSection, { passive: true })
+  </script>
+</body>
+</html>
