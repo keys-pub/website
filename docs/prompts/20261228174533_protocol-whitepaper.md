@@ -7,3 +7,19 @@ Create an in depth report on the protocol, organized into simpler concepts first
 ## Delegated PR monitoring
 
 Monitor the Keys Protocol whitepaper PR on keys-pub/website, branch docs/protocol-whitepaper, using gh pr view docs/protocol-whitepaper --repo keys-pub/website --json number,headRefOid,statusCheckRollup. Wait for queued runs and retry any canceled before starting. Fix failures within scope without weakening checks, commit and push fixes, then monitor the updated PR again. Report the final SHA and results, including if there are no checks. Do not merge, deploy or change settings. This prompt is already logged.
+
+## Follow-up on public account claims and portable keys
+
+Does the new protocol handle publishing and verifying signed claims on sites like github?
+
+Ok lets add support for publishing, verifying and revoking signed claims on GitHub and other sites without requiring centralized infrastructure. Update the spec and whitepaper.
+
+Also the old design used a key id which was actually both the signing and encryption key (via conversion). Can the new protocol adopt the same system with the new key format?
+
+Are you sure there is no way to turn an id into a key like we did in v1? ARE YOU REALLY SURE!?!?!?
+
+Can ids be a fingerprint (signed output from the key)... should we have key rotations force a whole new identity to keep this idea?
+
+## Delegated verification of the claims update
+
+Monitor the public claims and self-contained ID update on keys-pub/website PR #33 on docs/protocol-whitepaper with gh pr view 33 --repo keys-pub/website --json headRefOid,statusCheckRollup. Wait through queued runs, retry any canceled before starting, fix failures within scope without weakening checks, commit and push any fixes and monitor the new head again. Report the final SHA and results including no checks. Do not merge, deploy or change settings. This prompt is already logged.
