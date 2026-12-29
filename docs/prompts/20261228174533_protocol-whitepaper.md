@@ -54,3 +54,7 @@ So update the v2 spec with the simple setup... then use it to build up the proto
 ## Delegated verification of one-key group messaging
 
 Monitor the one-key group messaging paper on keys-pub/website PR #33 through completion with gh pr view 33 --repo keys-pub/website --json headRefOid,statusCheckRollup. Confirm if no checks are configured. Fix failures within scope without weakening tests, commit and push any fixes and monitor the new head again. Do not merge, deploy or change settings. Report head and results. This prompt is already logged.
+
+## Delegated verification of starting a separate group
+
+Monitor the paper on the two group creation paths on keys-pub/website PR #33 through completion with gh pr view 33 --repo keys-pub/website --json headRefOid,statusCheckRollup. Confirm if no checks are configured. Fix failures within scope without weakening tests, commit and push any fixes and monitor the new head again. Do not merge, deploy or change settings. Report head and results. This prompt is already logged.
