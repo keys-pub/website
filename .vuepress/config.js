@@ -1,4 +1,5 @@
 module.exports = {
+  patterns: ["**/*.md", "**/*.vue", "!docs/prompts/**"],
   title: "keys.pub",
   description:
     "Cryptographic key management, saltpack, noise, sigchains, user identities, signing, encryption",
