@@ -31,3 +31,18 @@ Is that desirable? Should we reconsider?
 ## Delegated verification of the rotation update
 
 Recheck the trusted-device rotation update on keys-pub/website PR #33, branch docs/protocol-whitepaper, with gh pr view 33 --repo keys-pub/website --json headRefOid,statusCheckRollup. Verify the newest head through all checks, including queued jobs. Retry cancellations before start. Fix failures within scope without weakening checks, commit and push fixes and monitor again. Report the SHA and results including no checks. Do not merge, deploy or change settings. This prompt is already logged.
+
+## Follow-up on a single signing key and history
+
+while you are doing that.,..
+
+consider...
+
+the old keys v1  was just a single key with 1 sigchain and that was super nice
+
+
+could we do that and then build upon that? but allow simple things to use the single key and sigchain
+
+## Delegated verification of the one-key update
+
+Monitor the one-key whitepaper update on keys-pub/website PR #33 (docs/protocol-whitepaper) with gh pr view 33 --repo keys-pub/website --json headRefOid,statusCheckRollup. Verify the current head, wait for reported checks to finish or verify there are none. Fix failures within scope without weakening checks, commit and push any fixes and recheck the new head. Do not merge, deploy or change settings. Report the head and results. This prompt is already logged.
