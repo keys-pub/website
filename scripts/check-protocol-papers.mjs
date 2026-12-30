@@ -107,13 +107,17 @@ assert.equal(bundle.readUInt16BE(2001), 3415)
 
 // RFC 9881 SubjectPublicKeyInfo with an absent parameters field and the
 // 1,952-byte raw ML-DSA-65 public key as the BIT STRING's contents.
-const ownerKey = createPublicKey({
-  format: 'der', type: 'spki',
-  key: Buffer.concat([Buffer.from('308207b2300b0609608648016503040312038207a100', 'hex'), publicKey]),
-})
-function authenticate(record, label) {
+function key65(raw) {
+  assert.equal(raw.length, 1952)
+  return createPublicKey({
+    format: 'der', type: 'spki',
+    key: Buffer.concat([Buffer.from('308207b2300b0609608648016503040312038207a100', 'hex'), raw]),
+  })
+}
+const ownerKey = key65(publicKey)
+function authenticate(record, label, key = ownerKey) {
   const prefix = record.subarray(0, -3309)
-  assert(verify(null, Buffer.concat([domain(label), prefix]), ownerKey, record.subarray(-3309)),
+  assert(verify(null, Buffer.concat([domain(label), prefix]), key, record.subarray(-3309)),
     'Invalid ML-DSA-65 signature on ' + label)
   return prefix
 }
@@ -145,6 +149,8 @@ const [revision] = pins
 assert.match(revision, /^[a-f0-9]{40}$/)
 assert(paper.includes('specification at revision <code>' + revision.slice(0, 7) + '</code>'))
 for (const section of [
+  'conformance/permissions.rs', 'conformance/mls/recovery.rs', 'conformance/claims.rs',
+  'devices.md#private-permissions', 'devices.md#sharing-and-checking-permissions',
   'conformance/mls/evidence.rs', 'conformance/mls/commit.rs', 'conformance/mls/lifecycle.rs',
   'conformance/decisions.rs', 'conformance/repair.rs', 'conformance/admission.rs',
   'reconnect.md#decisions-alongside-the-path', 'reconnect.md#ordinary-catch-up',
@@ -168,7 +174,49 @@ const fullSize = events => owner.length + 1 + Math.ceil(4 * (bundle.length + (ev
 assert.equal(count('claim-contact'), fullSize(216))
 assert.equal(count('claim-part') + 2, 1_000_000)
 assert(fullSize(215) < count('claim-part') && fullSize(216) > count('claim-part'))
-assert.equal(Math.ceil(7 * 1024 * 1024 / count('claim-part')), 8)
+const maxContact = 2001 + 2 * (2 + 3415) + 1022 * (2 + 3463)
+const maxFull = owner.length + 1 + Math.ceil(4 * (maxContact - 48) / 3)
+const maxPost = Buffer.byteLength('keys.pub/2/claim ') + maxFull + 1 + Math.ceil(4 * 287 / 3) + 2
+assert.equal(count('max-contact'), maxContact)
+assert.equal(count('max-post'), maxPost)
+assert.equal(count('max-parts'), Math.ceil(maxPost / count('claim-part')))
+
+// Check each independent private frame against the same one-entry public
+// contact. The printed data is synthetic. No discovery or fetch is implied.
+function permission(name, size, kind) {
+  const frame = decode(sample(name), size)
+  const p = authenticate(frame, 'permission')
+  assert.deepEqual(p.subarray(0, 50), Buffer.concat([identity, format, Buffer.of(kind)]))
+  return p
+}
+const deviceSize = 50 + 1 + 1952 + 3309
+const recipientSize = 50 + 1 + 48 + 1216 + 3309
+const withdrawalSize = 50 + 48 + 3309
+assert.equal(count('device-size'), deviceSize)
+assert.equal(count('linked-size'), recipientSize)
+assert.equal(count('withdraw-size'), withdrawalSize)
+const mac = permission('mac', deviceSize, 1)
+const phone = permission('phone', deviceSize, 1)
+assert.equal(mac[50], 3)
+assert.equal(phone[50], 2)
+const macKey = mac.subarray(51)
+assert(!macKey.equals(publicKey))
+assert(!phone.subarray(51).equals(publicKey))
+assert(!phone.subarray(51).equals(macKey))
+const grant = p => digest(domain('grant'), p)
+const linked = permission('linked', recipientSize, 2)
+assert.deepEqual(linked.subarray(50, 99), Buffer.concat([format, grant(mac)]))
+const closed = permission('withdraw-mac', withdrawalSize, 3).subarray(50)
+assert.deepEqual(closed, grant(mac))
+assert(!closed.equals(grant(phone)) && !closed.equals(head))
+const macDocument = authenticate(decode(sample('mac-signature'), 5512), 'content', key65(macKey))
+assert.deepEqual(macDocument, Buffer.concat([
+  digest(domain('signer'), format, macKey), format, format, macKey,
+  identity, grant(mac), signed.subarray(2098),
+]))
+assert.equal(bundle.length, 2003 + create.length + 3309)
+assert(!/GrantDevice|RevokeDevice|GrantArchive|RevokeArchive/.test(paper))
+console.log('Verified the two private device certificates, linked Archive, Mac document and exact withdrawal.')
 
 const recipients = count('seats') - 1
 const common = count('common')
@@ -214,7 +262,7 @@ assert.equal(take(8).readBigUInt64BE(), 7n)
 take(48)
 assert.equal(take(1)[0], 1) // Expanded to group
 const sponsor = take(endpoint)
-assert.deepEqual(sponsor.subarray(0, 48), identity)
+assert.deepEqual(sponsor, Buffer.concat([identity, grant(phone)]))
 assert.deepEqual(take(endpoint), sponsor)
 const target = take(endpoint)
 assert.deepEqual([identity, target.subarray(0, 48)].sort(Buffer.compare), admins)
@@ -260,6 +308,8 @@ const inventory = Buffer.concat([one, reference, tag])
 const short = decode(sample('heads'), count('short-heads'))
 assert.deepEqual(short, Buffer.concat([one, point, inventory]))
 assert.equal(count('full-heads'), one.length + 1025 * point.length + inventory.length)
+assert.equal(count('near-heads'), one.length + 2 * point.length + inventory.length)
+assert.equal(count('comparisons'), 1025 * 2 * 3)
 const fetchPayload = decode(sample('fetch'), count('fetch-size'))
 assert.deepEqual(fetchPayload, Buffer.concat([point, point, one, reference]))
 
