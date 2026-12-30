@@ -149,6 +149,10 @@ for (const section of [
   'conformance/decisions.rs', 'conformance/repair.rs', 'conformance/admission.rs',
   'reconnect.md#decisions-alongside-the-path', 'reconnect.md#ordinary-catch-up',
   'reconnect.md#one-replacement-procedure', 'groups.md#one-durable-join',
+  'conformance/mls/delivery.rs', 'conformance/release.rs', 'conformance/retention.rs',
+  'groups.md#one-acceptance-frame', 'groups.md#delayed-generations',
+  'messages.md#saving-after-a-group-change', 'reconnect.md#interrupted-re-entry',
+  'reconnect.md#peer-exchange', 'reconnect.md#one-action-record', 'transitions.md#one-release-check',
 ]) assert(specLinks.some(([, , path]) => path === section), 'Missing pinned source for ' + section)
 const c2 = paper.match(/<tr><th scope="row">C2<\/th>.*?<\/tr>/)[0]
 assert(c2.includes('0x0020') && c2.includes('ML-DSA-44') && !c2.includes('ML-DSA-65'))
@@ -230,3 +234,40 @@ const justBob = Buffer.concat([offer.subarray(0, throughRoster), Buffer.of(0, 1)
 assert.equal(justBob.length, count('one-offer'))
 assert.notDeepEqual(bind(justBob), binding)
 console.log('Verified the three-device offer, complete replacement set and 82-byte KeyPackage binding.')
+
+// Rebuild the public synchronization examples from the same policy, sponsor
+// and synthetic epoch as the offer. This exchange has its own nonce. Comparing
+// points here only checks the encoding of the request and response.
+const policy = offer.subarray(36, 36 + policySize)
+const group = digest(domain('mls-group'), policy)
+const point = offer.subarray(36 + policySize, 36 + policySize + 56)
+assert.deepEqual(point.subarray(8), Buffer.alloc(48, 87))
+const probe = decode(sample('probe'), count('probe-bytes'))
+const probeMessageID = Buffer.alloc(32, 38)
+const exchange = Buffer.alloc(32, 37)
+const prefix = Buffer.concat([Buffer.of(2, 7), probeMessageID])
+const header = Buffer.concat([group, sponsor, exchange, Buffer.of(1), Buffer.of(0, 0, 0, 56), Buffer.alloc(4)])
+assert.equal(prefix.length, 34)
+assert.equal(header.length, 185)
+assert.deepEqual(probe, Buffer.concat([prefix, header, point]))
+
+// One unknown expulsion. Even an empty path requests its proof. Trimming
+// the point list must preserve both the reference and the confirmation tag.
+const one = Buffer.of(0, 1)
+const reference = Buffer.alloc(48, 98)
+const tag = Buffer.alloc(48, 99)
+const inventory = Buffer.concat([one, reference, tag])
+const short = decode(sample('heads'), count('short-heads'))
+assert.deepEqual(short, Buffer.concat([one, point, inventory]))
+assert.equal(count('full-heads'), one.length + 1025 * point.length + inventory.length)
+const fetchPayload = decode(sample('fetch'), count('fetch-size'))
+assert.deepEqual(fetchPayload, Buffer.concat([point, point, one, reference]))
+
+// The package is a measurement from the two provider runs. The application
+// prefix and nonce must leave space for even the largest permitted package.
+const overhead = prefix.length + exchange.length
+assert.equal(count('package'), 12_226)
+assert.equal(count('acceptance'), overhead + count('package'))
+assert.equal(count('max-acceptance'), overhead + 65_536)
+assert(count('max-acceptance') <= 128 * 1024)
+console.log('Verified the Probe frame, equal-point Heads, proof request and Acceptance sizes.')
