@@ -144,7 +144,12 @@ assert.equal(pins.size, 1)
 const [revision] = pins
 assert.match(revision, /^[a-f0-9]{40}$/)
 assert(paper.includes('specification at revision <code>' + revision.slice(0, 7) + '</code>'))
-assert(specLinks.some(([, , path]) => path === 'conformance/mls/evidence.rs'))
+for (const section of [
+  'conformance/mls/evidence.rs', 'conformance/mls/commit.rs', 'conformance/mls/lifecycle.rs',
+  'conformance/decisions.rs', 'conformance/repair.rs', 'conformance/admission.rs',
+  'reconnect.md#decisions-alongside-the-path', 'reconnect.md#ordinary-catch-up',
+  'reconnect.md#one-replacement-procedure', 'groups.md#one-durable-join',
+]) assert(specLinks.some(([, , path]) => path === section), 'Missing pinned source for ' + section)
 const c2 = paper.match(/<tr><th scope="row">C2<\/th>.*?<\/tr>/)[0]
 assert(c2.includes('0x0020') && c2.includes('ML-DSA-44') && !c2.includes('ML-DSA-65'))
 
@@ -165,9 +170,63 @@ const recipients = count('seats') - 1
 const common = count('common')
 const slot = count('welcome') - common
 assert.equal(recipients, 255)
-assert(slot > 0)
+assert.equal(slot, 1297)
+assert.equal(count('with-commit'), count('stored') + count('commit'))
 assert.equal(count('stored'), common + recipients * slot)
 assert.equal(count('sent'), count('welcome') * recipients)
 const outbox = 256 * 1024 * 1024
-assert(count('stored') < outbox && count('sent') > outbox)
+assert(count('with-commit') < outbox && count('sent') > outbox)
 console.log('Verified the pinned draft, MLS suite, Gist boundary and Welcome storage and traffic totals.')
+
+// Recompute the joint replacement binding independently of the Rust reader.
+// This is a public offer with a synthetic point. The binding by itself cannot
+// prove consent, a valid MLS signature, prior membership or installation.
+const endpoint = 2 * identity.length
+const policySize = 36 + 2 * identity.length
+const throughRoster = 2 + 32 + 2 + policySize + 56 + 1 + 3 * endpoint + 2 + 3 * endpoint
+assert.equal(count('one-offer'), throughRoster + 2 + endpoint)
+assert.equal(count('pair-offer'), throughRoster + 2 + 2 * endpoint)
+assert.equal(count('binding'), 2 + 32 + identity.length)
+const offer = decode(sample('offer'), count('pair-offer'))
+const binding = decode(sample('offer-binding'), count('binding'))
+const bind = bytes => Buffer.concat([bytes.subarray(0, 34), digest(domain('invite'), bytes)])
+assert.deepEqual(bind(offer), binding)
+let cursor = 0
+function take(n) {
+  assert(cursor + n <= offer.length)
+  const value = offer.subarray(cursor, cursor + n)
+  cursor += n
+  return value
+}
+assert.deepEqual(take(2), Buffer.of(2, 5)) // C2, Repair
+assert.deepEqual(take(32), Buffer.alloc(32, 96))
+assert.equal(take(2).readUInt16BE(), policySize)
+assert.deepEqual(take(3), Buffer.of(2, 2, 0)) // Direct at formation
+take(32)
+assert.equal(take(1)[0], 2)
+const admins = [take(48), take(48)]
+assert(Buffer.compare(...admins) < 0)
+assert.equal(take(8).readBigUInt64BE(), 7n)
+take(48)
+assert.equal(take(1)[0], 1) // Expanded to group
+const sponsor = take(endpoint)
+assert.deepEqual(sponsor.subarray(0, 48), identity)
+assert.deepEqual(take(endpoint), sponsor)
+const target = take(endpoint)
+assert.deepEqual([identity, target.subarray(0, 48)].sort(Buffer.compare), admins)
+assert.equal(take(2).readUInt16BE(), 3)
+const roster = [take(endpoint), take(endpoint), take(endpoint)]
+assert(Buffer.compare(roster[0], roster[1]) < 0 && Buffer.compare(roster[1], roster[2]) < 0)
+assert.equal(cursor, throughRoster)
+assert.equal(take(2).readUInt16BE(), 2)
+const replacements = [take(endpoint), take(endpoint)]
+assert.equal(cursor, offer.length)
+assert.deepEqual(replacements, roster.filter(e => !e.equals(sponsor)))
+assert(replacements.some(e => e.equals(target)))
+
+// Isolate the effect of changing the set. Leave the whole prefix fixed
+// for this check only. A new real operation would also need a new nonce.
+const justBob = Buffer.concat([offer.subarray(0, throughRoster), Buffer.of(0, 1), target])
+assert.equal(justBob.length, count('one-offer'))
+assert.notDeepEqual(bind(justBob), binding)
+console.log('Verified the three-device offer, complete replacement set and 82-byte KeyPackage binding.')

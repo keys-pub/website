@@ -91,7 +91,7 @@
         <li><a href="#attachment">Sending a file</a></li>
         <li><a href="#archive">Portable archives</a></li>
         <li class="part"><a href="#concurrency">Concurrent changes</a></li>
-        <li><a href="#reconnection">Repairing a split</a></li>
+        <li><a href="#reconnection">Reconnecting safely</a></li>
         <li class="part"><a href="#profile">Cryptographic choices</a></li>
         <li><a href="#migration">Changing algorithms</a></li>
         <li><a href="#client">The macOS client</a></li>
@@ -103,17 +103,18 @@
   <main id="paper" tabindex="-1">
     <header>
       <h1>Keys.pub Protocol 2</h1>
-      <small>Design draft · December 2026 · <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/README.md">Specification</a> · <a href="/v1/">Keys.pub Protocol 1</a></small>
+      <small>Design draft · December 2026 · <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/README.md">Specification</a> · <a href="/v1/">Keys.pub Protocol 1</a></small>
       <p>Alice signs a document. Bob checks it on a laptop with the network turned off.
         <strong>One signing key and one signed history are enough.</strong></p>
       <p>Later, Alice adds a phone, starts a private conversation with Bob and loses her Mac.
         What should she have to replace? Which files can she still open? Can Bob still tell
         that it’s Alice? Those questions determine what belongs in the history and what
         belongs on each device.</p>
-      <p>This is a design draft. You can <a href="#signatures">check a signature</a>
-      and <a href="#evidence">run the group experiments</a> today. A client still
-      has to show what survives the <a href="#loss">loss of Alice’s Mac</a> and
-      a <a href="#reconnection">split between devices</a>.</p>
+      <p>This is a design draft. You can <a href="#signatures">check a signature</a>,
+        <a href="#offer-bytes">inspect a recovery offer</a> and
+        <a href="#evidence">run the MLS experiments</a> today. The experiments use
+        temporary groups. A client still has to prove that recovery works across
+        crashes and real device loss.</p>
     </header>
 
     <section>
@@ -137,7 +138,7 @@
       <p>So Bob compares what he sees with Alice’s own trusted display. They check her ID
         and the current end of her history. He saves that exact key under the name “Alice”.
         Next time, his computer can tell him what changed. This is the whole
-        <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/history.md#start-with-one-key">first workflow</a>.</p>
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/history.md#start-with-one-key">first workflow</a>.</p>
       <p>There is one immediate risk. If Alice keeps her only secret on the Mac, losing it
         can mean losing the identity. She can choose <a href="#devices">separate custody</a>
         before she starts relying on it.</p>
@@ -185,7 +186,7 @@
         it. For a first exchange, Alice can send a binary contact or paste a longer form
         containing the ID, a dot and the rest of the contact. The first contact takes
         5,418 bytes or 7,249 text characters. Both forms work offline.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/history.md#contact-exchange">full contact</a> grows.
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/history.md#contact-exchange">full contact</a> grows.
         The short ID stays the same when Alice adds a phone, withdraws a grant or issues
         a public claim. Replacing the owner creates a different identity. A new fingerprint
         always needs its own comparison.</p>
@@ -217,7 +218,7 @@
         Either a copy of the owner key or a restored writer using stale state could have
         produced the conflict. A longer branch can’t settle which writer should be in control.</p>
       <h3 id="writer">What if Alice’s Mac crashes while signing?</h3>
-      <p>Alice has <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/devices.md#one-writer">one writer</a> for her sigchain.
+      <p>Alice has <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/devices.md#one-writer">one writer</a> for her sigchain.
       It keeps a journal and a protected record of which journal entry is current.
       Restoring an older vault must leave that record alone. Imagine Alice is
       withdrawing a lost phone.</p>
@@ -230,11 +231,11 @@
           starts a different entry at the same position.</li>
       </ol>
       <p>A genuine backup from yesterday could still authorize the phone. If Alice
-      can no longer establish <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/devices.md#current-writer-after-interruption">which record is current</a>
+      can no longer establish <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/devices.md#current-writer-after-interruption">which record is current</a>
       or who controls the writer, owner changes and direct owner signing stop.
       She can still verify old files. To start again she must independently
       establish a new identity.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/history.md#state-transitions">ten operations</a> cover creation,
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/history.md#state-transitions">ten operations</a> cover creation,
         retirement, grants of device and file keys, claims, introductions and their withdrawals.
         A history may have 1,024 entries. Each new permission must leave space to withdraw
         every open permission and retire. Routine signatures, messages and local contact
@@ -268,7 +269,7 @@
         authentication. It keeps a complex operation decoder away from unsigned input.
         A valid signature cannot make an illegal operation valid.</p>
       <p>Two signatures over the same input can differ because signing uses fresh randomness.
-        The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/history.md#verify-before-decoding">head covers the signed input</a>.
+        The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/history.md#verify-before-decoding">head covers the signed input</a>.
         This keeps references stable. Readers also compare the actual authenticated inputs
         when deciding whether two histories agree.</p>
     </section>
@@ -292,7 +293,7 @@
         <p><strong>Detached signature</strong> · 5,512 binary bytes</p>
         <section aria-label="Detached signature" tabindex="0"><code id="p2-signature">keys.pub/2/signature ioe8dGYKr1CGgj5U533jMPOziT2QUN81RfA9hBYTJtO3-Z8mhQ4TZbnhiZJz7MASAgLE6ZmiAz-w4Z2fiNYmYoOPaCQFVyynVtuL2WKFxE3yE4Aq3fe4c8nl4-I9x2Z_n-vXnRDQLA2j4S8gLpD37dEFeWABkHUUUsORz9jESj7jDXy2ec-i4dEM9KpQt9nmWRWsd1o0htvcvtwTsC-vJ59L66AzpGokkyRlTYsQByApHH2WZvcGUwfwXvlw_nqC91vs9tfmm4XaHwmMZI4lIUYyLUywAl6Z6hVZRvuNUyOJnw4qhBjZoRCOhpm0XgL4MTFNA_pSvQzzZzO2UYIB4dQYBQdCbBUmJooUJF0yz63qhzFbTqct0mlni3RSJTHcMspW90vJ8tOgBh8CTmJyRLLoaWcMEKdXWSGovPdx8RgyVDjOic9LUBAsf4HD4h83mjgSFjscJzXVArEMGuONFwHVwT6Z1XjXxYjRNWNssGSEzKcEvOzcWqbMCT3HZtnoh0xmj0LfAFeTXHU8XBTY-sQxcN060Q2YHHVi85Zor0S_QmIDIU3jtQ6o-t3Khoa-oubvsex_iLdoItI-RVZsy0NFtQkx7QBWBiWa7KNHfPq6mGxqpwnVeW87Sz3wde1MoE4hzyd1K2HEqpwqWOmZMOlAQJ_8vQe2RNUJzkoz_6-BDAOxTRawMrBxptFGIltHYVgxPsMYCpBN8aXA47fvRnR5EPcKu_WLNV7gzA1hjAr4cgcFoJ_L5I9J4C9lxZVA3bah_hMY8LMDYMEgWCuzssFYnuHHDSE4jr6CmS499QBikCVFMZXYi6si3Tb6bGNlPbz9xKsWYmzcLhMzBCnRIiTb8iZCWRFHukTYbepVOOejbj3LtRRhs5_z4zsCcnN_fLkcUp8wolNsbP5lECHeDDsM-bTSJdpKdiT3ngM3QYLv9yGrIvh5oUuS4umiEk4en3muhnxmiuB43aidXls-ZfQ4OMEVfhttHkpZO2tpXXlUUfutDCbJdgulkpkx3NLuh2NAK1awKh9OoPr0rPzWKAwpb-n7vuNAfQ-P566IqKLOLCTiEy5-8-_SCdmMYxUHXocarBscaousA1wmGQ6dagRyj4VI-bYDuCfd80KJonmevuyKXkvJNWqw0tthUckPn0RmwWaORCyz9Pmak-_FvAQlb6V7xsXXEdbXsSLtP--yeC6gE_fMC37cT24liyHj3tNdKH-LzSOZfZi0dlQOT9Rj6OgRe1T0aU-vL0SIkcKF_M2dMF0BSz2Xj8JOvLEvW-KKF9dztr7FQ9POao_SzDa7_L2isSrCxE4edZ-hLgv10fP8ExyBUrFtnzMEBQMZm0-KHe4attm4wLlXGyNH_wSDV3pO5qM_mMWbbW9VVvscTxreLfmHYax_dqTb4oUvqn0gGJwm2jOD7zj1Q2KXvRj9u1A6bppjzUMHdimNgN_meNccA7oqgQhVfZrNvEW1gKgAtecPrg5mR4MObR0eH9bY4WZpBfTnRgBzLT3LZuXHfB26EM8SpLoUPBj524S6PDUS7NCuxWb9J5uwPCwk4jUZ_WQCdRMHo7QPrrAGIm4Xy3rtHfp89DkoZadggBvn0sPfMF3EedO-n-Cd6HhoOGjTmSXvBsxUWXz7SweVvbzlG4PV5iG-5TkmE4OzL6dZfr23t5pWqbzOJQOpbq_lTymQ1A3rS5sOH4bnD4OsJWHHHLXAgBZQUyryvrdRWg5CgV9n-yxYY06ENTnD5KN3TCaOwzHaVsRD8OdksfjjQzx9M7yQqtBKic8j9zypXcu5EOb1a-12HS8ZY-kV_jm4Ww9ItPvUb_-Qtwcfqct-buJOmjV9ov2fJXBwuqdkss8XF0wOF_ai96Q45DDf17TVFdNvke3rXwUmtUNbc54uP4MlOa58GiBhYvLvKv31xsmBTIg3UzpPdhMlbO4BwRNOxgmMdVIPW0OdhOPksEJh8AX9K9ZzdkJUPNxtqtMApZ9IAv2VjIYDPqeEB1oAVvrpFAmXRlWkWDOjwE_TKTQ9pOflpdydg2_lPsvzFIZaU1Y8Cquxuqop343fpQDRUGuuUGgPj0UCGfs9vEY7KrlwgdKnj_MgktPdLyxk016OcIgz9uLAL5iD9eji6zuBG7wZ_Opf-Spxi8j1NvuK14h5cx7u1r0imsAQEOXGZUxX4ifIl1vv-j7M2629Q9O4Ra49Ggzol6FebCk1TdtAPcf8SfyBkO2OyW3fz4bMueIW_Oh9VBP5pH5jpHrhbpUpuMKnLXDG-jL_ctrj9oKr7Ody4Zy1rmp66VRdZ9Au810DoFwLOEqbkt22QfcilYuVYjkPX2tDaSLevpS0GcZ4oKdKq6CoBDbKewVTHbta2CueL_uTrZ5HGLDi97OZ0ZVcHiKuoDt5-JXM-bV88aWZ2UAaoyzA8gH_fEgZsxh7Ro-_M3nf30j_HXywj8GRaQ9b6qiL_io9OWv501QP7PPCyDlujMtbRyvzIpuRtPoZSkRsfpUWYSGYM_7P6B4bWeqvVpVUOyiu6P7CtUnNyYEz3u-kSMq55LkE5YNnp3zN2y2Jy9Y1S2B0Qt5tHXVDURy-CEMadOslTMibWgvXMAQG79KuZXtRJRM5jffucDRLnAWuzr9X8rP36Hm-Ts4-eSBxprsL_h2mzhS_oTLDINTPE8Q6-IRZz1NGTsxdWGIahH1xVdFPVoaaHFxiF80U7X7O6qRaaAwF3vJKMSyDC_oRxvzkyVxFStTFpyhDw8pKYNRvlRbUVUQuCgnO0k2UMK2GiIeWUyKErBvd1M--lCgPQbDdsZuhhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVXo8bRthuk2Dkiia2tCwpqH-AwFRjDq87lFLrDXbOFGHNwTIXJpKXs7Wqn1iSIAU55mvinSG-otflO_DJtjSljDOF5IlIUsQDW_pHEgTyHUuZNSjmft_b8ueH_qgje58qoXrdSlwhx584EB37UnQ9t7jNI3TcpY3zK4REg4DnCp-c8ALBj9fZxtvg88XGNqA3ZIRO0K7K4xL0jvQjg9DW9_RG7a32wSvKPclqAn4ogYd3isOpkAa7YLtskKXC951-JPyOGQ2mjHfivv4-jWWxW22s9XCjZl-oi9Tm0VXxcAEbty77_ZMdiIFqT-p6AvERufLAMfyDkiHlifrOc03eAKrhUPr8JPArWWBnUguEXxYoP1iWfBxvz675wygMKBJXbPLN1uSyXf06u_j9RtVLrsSMYjVg3ewB9dvyVf-V03fFjn_tIDE7C3ALCOTIf1urLChj7v04-d77iyjGEN4i1_ZkqdBhMYU7jgyezoRq-OBF7bSmgdccYcpVL_HdbGRgRuZwdnHkcpVBNu21-6y-DGj7PkcHKxAJ7mwfK1pFuSX6wsINRgtB7HHzdkyRTXHVvY7BFzp3v89KkyW3oys-gnEBL9qhDM9Tp6YZbVKRX6OzeaeOQusAs3FXhMg54RPrWtBwC4PY0Rh3v7qvCtm7ZkJwheC52jaVPyw0FcyP5FONUMyHPUeU_maocdYuinzQiwJypVa5duzBvkZPSBnRyM2msfT0M2bvanLN_0KZo6EP0pmfBo9XcReXitFzeVOTVCaER19eLyhR3aKumjndSBxn4kcNNkGBsbz_hGWaIMMwrbebO--zL2NAkV4CUYT7HpjFUMpcVFU_sisuTjHxmyMKZsddhw8d3qInZ5HeEkdDBdWzyZroVSqtIc0rEJRY1CUBHdu2tchJhPhFBrWqgmBlIu5W22t0n_AHaOV8r5oNAXhkPl1DpJRFDtZ-7dkF0x7emsaJ5Xyp3hVG2sOOy9A4Mgfe-HtJQuNnDyoHP-ZMsjBfZe1Ge5HLn_ZuRjiA5P_G_AmfNDR-VuNTlUwtqvX_-P8hy4A9bp40zazWFJjVloswp-hsqhZ4ulfwB4NSdNR0GHqEjidn_gkGZO7CRzq9ssQRIKMG8aW88JKgAo0R97btX0Gd1AeOYqoyfDzCP3ABtQ9SbANT7wr_azQHvXa24dFF_ulRs2uNaasK7AhX--0IiscZUCU2fEMDWiAs1kweyHLm32Km2u8lp4X_ofOKg2Op__TULz7r6lLOIe9sE5tA5Tu1zFWNrGetQ5Cs8L8TgZK3pCmiQhI9gwdya0N4HpCgAQWBd79LyscPd2Rj-vN2_iaCORQ3PSIpEeD-vZaAcMG234d_qC_JWqUnloaFaHj4zEiw02wobt9HquntuBdhxQ4lavo9QQKWmN4_ZVsq1NQL3L3vte554B6QddvEwVvPzJPAFupT1qz6F6qUrT43Rrwfj3lgFERQBH18PA5lK9wctO9zeG0D3InVo7O2YZkCxRqWvqFKWMmCUFsxYvIG980rG2EKCzqDYSmiMs444Ih8Dgd9wCRNPbCuOP5eNtoFExmCDu3bGLwVKaGcxuafSi1BWI6FRp9gXovbG76xC6VArzdGZx-nCnboO8PuagqbgZEaLzswtxvG6f8F23miatCe7Is2iDSvDbbsfMnGBtpavfYD9zmxzPkIiS_QJS47r1N9W3Nx1ntqbOAJSu3pYvGepha8yyUSAfuLrKJQqUOfrRK3AN93OJ5H-jSlyD9XdXwxa7nXa_Uc5SOCkIEPu6yzB_CpKcSIgMQYIVaM47ze7CATNO6-cZYLwgouPQDwZXMJ9AkVU5DEd-xba9i8_lEjLisccbeXNe_GaUrZ58I2mTqtS28nwl5O2PCM_HTfMtaApz2CIP4uS2b3mZgYfXjKmH9wuYVIJQ0fe0I1DpZXI3BxB3-_cMmuw1wFMxid_JHzTymHj9eaZLYa0IEvhOW8L9_sFbcpNA9aL45gsC2MBixgx_GCfCFOwv3xG-z_PY5krIDu9RBE-gFOBj436VuDH8E9C2KF4K9pzm0or1r_CefaUZ4TaW1xGzukc5LgNonu-bL9i_ibuYgVW9lqRwegLYEMCCjxTsKqiz2JM9mstFZ4JHcBh-Gs4Ap_8etSQN4MXlI00uuPENPeZwynuzRgKLHjwaFR_AzNXZ_eoGGRpU6_3fESQ4Sqj-HracgXNz3OHTy8xGDNOFV85cTI5zeh3uBmhm5S2aj19qel9Qgpb4H7DYAF6YNy0jiG_KZlD-VME4LvU-cAoGbIXONbR-15WikXItd7OpcRJCpuK3JwNAqOTRc42W3Slj-4q5TweMPtWcuzJjedJzmpvm50_gDJZZQ8NEbswHZYKAZcdi9rfEzozNOmrhZ6_uEwPPx1n3Bim53FBfY_1lTjaCOJAotT1dZyzSS1t5ZaBThsseG_QtmP4SnqY39UJyvNHH8QvL9ZDlDyt3XJz9J-Fh_aJvCzIRzDxCsmXATHRiHeN8ssjelwaTrzbU6fwe2k2ZldAkXGfJPJCSzI0GjTCALUgmypi8ZGDu3WxIHhVrtBm1dtzQEU2UCwaZu24DQhJ41esBIW4g5VR5JCd4OxduVOZSl3KvJPTKTTvTZpNoGHP53jnoZIwX6JlQlC2uYG6NLLGWkSQskGk6-7wHoD-DvzXEr4NXswRtTk9pFeQUjvsnhoJ8aUR-dxPDw2XKl1oQGvfPSPi5XPp0x1NpJnzgGOgsr15NStJfiUAnsNrVysZ97HM1N8Zq0G4iWiK8n6EXEh3wZ_8fivrpXihuS0Bh3uU2diTLdaSqd6Y9h5zINHfveHJJPlIXJhI8dF2aPnW2QcTuJ_zA_trIefcN9DPoU2osHQIsX0q3-PzCPMWqH3bryGWxLfq6kVvYHXefcFAcOK1wpdXiShYXU4INivop_FuMIaRnjX-Tfec9hmFIn56mvm3FFDRUiuxD1DNu74QGmKmZVBdcz3jVVu6tyuX4i7lcSNlWbRM1A4JNhVTSD5tJSqmLQT9FMm8KRsoMaWxN9ctSC7CjEju7wx1Dk99zk3iHIOrtg30ZeCc7zDA4jlCnWQj5WD0k1koSE1DXg5ewCjwAD7wOh58BudAA-0jx16Uvy9qLwMD6E6vO9Yz-4UB8Q0IMMiYJur5IqEghakiyVamhqupFGqZUzXFIi-rc3WmpQBmhwBcSmurW7P3ZtgrDB92sJTcKsRq5hj4u3ZauMgVPiklL5uS80byQRAshf7iNBXp-mmER_Cz6NIvpZY1okKRJLor3APIr-mJmB6A-cgjuNw_Yx0oXLhTJ_C_ZCRK4tQV-M0xmHjgKXseVXbXvV315-4pz3TEQkHHEC5yhwD1Ht8ExemIvJ0-950ttghP0-TSfrqhqVC-eomTx2wK32KukBRkvtopgq_OAWodtBMB4Yx1z7UFdQAIS9V_Xh1jkeBsxJ7ddkS6pq48l8oy9ou-6eIh_GsrSs3od2gQuecFGE3Qt5FzsupXCSl7zW0sMB0p7OVhCz7gXZVM1jIwJXAUaaEHoblsjg0xFf0PKbbPrgTyMo48T9m7EzaQpZeif4hnm9mcCcepbixOXQLc6hNMwObMk3sEg2nyOAcvmriWCTQqvbvUB6QD2NMzF7UNa2dTqXWQt-MfHs4iOvW8sEP8hT8bz4aeH7xOohr8u6G1ciVG1Zf08xOGsP1kzWZo2zdh_6BAx00GRYdjUyw2gw50k_GC223dEgGCt4Y7xe2yBpM1rqQoblD4EkxdXBtDUlrf3nP2nvfQWnEtaaXru9xTOnRWPHWRxGTM4wiUiNnYlDMCCDUFm8LZ05TNPVV2WSBD6Yk1zjWlpjLMavFnGit3dAOiBQA2F5qsPNwAuax7ibaIHmQrGsSB8WAIVYk1YcQuV5XO2WX49ZrAtNeXlpcsKrb95la1xvaMUdqap0abZF11OgfmkgsDAODazk3W3MzIXjSUhUi-9cnReUBGe4qxFegutcs2yR7rv0wTDxUb_7_eYDJUokqCjlfb73uWXX7ITur_y9zNY6vXxoBIMMnawqdmM25P6uFajovTeMaOp3-GfdpenyA4WXPNPRu8IfqPhltb8OsRmr-baZBWy3ks0fTc-hC4ELdqoSXy9DuaAkLDgrSbVkHXfWqVFw8nst7u4HO8PtZ6JZq-pycKigNsVkhh7fFC9TUiEenbyzYwb_J1Kb2WFbuhdclSBl6rrM7356bqiA6j0kRCv82PslM9Hr6xvGORQmRc4Ehif17i-Fnolwozieo3O6LKC3rhsaaqSHN7AbkNz03AnDC-lC6-s_6tCR7KHvIAP6JV5AweT5axEX7Y-fudugCYHPMKujswL6ZwDVQq9OmfZri5rP__EZQ8ZpTpdkxSzmboSDOfKa1IHu9V3T9gpBxpvlOAYyNjg5Q8_QFPn7x9zgpzK9lNrdnyrFDc9VXLYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUKEBYbIQ</code></section>
       </details>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/conformance/README.md#start-with-one-signature">reproducible example</a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/README.md#start-with-one-signature">reproducible example</a>
         includes the original bytes and an offline Rust check. Continue the example past
         the first signature and Bob’s answer gets more interesting.</p>
       <table>
@@ -306,7 +307,7 @@
       </table>
       <p>Both signatures still pass the mathematical check. “Historical only” means this
         key once had authority. Nothing here proves <em>when</em> it signed. Bob’s screen
-        should show the <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/messages.md#signed-content">signature result</a>,
+        should show the <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/messages.md#signed-content">signature result</a>,
         the grant, its current status and how he knows the owner separately.</p>
     </section>
 
@@ -346,7 +347,7 @@
       leaving room for a line ending. Small posts keep the original filename.</p>
       <p>A two-part post replaces the placeholder with
       <code>keys-pub-01-of-02.txt</code> and <code>keys-pub-02-of-02.txt</code> in
-      <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/claims.md#one-gist-one-proof">one Gist revision</a>. Bob checks the
+      <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/claims.md#one-gist-one-proof">one Gist revision</a>. Bob checks the
       complete set, up to eight files, in numerical order. A missing, duplicate
       or truncated part stops the check. The assembled proof works offline.</p>
       <h3 id="withdrawal">If Alice loses the account</h3>
@@ -355,7 +356,7 @@
         sees it, a surviving copy of the Gist cannot revive the claim. Deleting a post
         by itself leaves the signed history unchanged. Someone with only an old copy
         can miss a withdrawal indefinitely.</p>
-      <p>The same <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/claims.md">claim rules</a> cover a public personal
+      <p>The same <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/claims.md">claim rules</a> cover a public personal
         <a href="https://docs.gitlab.com/api/snippets/">GitLab snippet</a> and
         <code>/keys-pub-claim.txt</code> on an exact HTTPS host. A new kind of site
         needs precise rules for what counts as control. Imported text never tells a
@@ -391,7 +392,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       <p>The same history reader tracks which claims and introductions are active
       or withdrawn. It checks the kind of statement before using an opening.
       A GitHub proof can never stand in for Alice’s personal introduction.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/introductions.md">private opening</a> keeps names and project
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/introductions.md">private opening</a> keeps names and project
         labels out of the sigchain. The operation and its withdrawal remain visible.
         Anyone who receives the opening can forward it. That is why the proposed
         workflow asks for consent before disclosure.</p>
@@ -414,7 +415,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
           The owner signs a <code>GrantDevice</code> entry. The head of this particular
           entry identifies the grant for the rest of its life.</li>
       </ol>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/devices.md#enroll-one-device">pairing proof</a> stays private.
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/devices.md#enroll-one-device">pairing proof</a> stays private.
         The grant goes into the public history. An owner can authorize up to eight
         active devices and, separately, eight active keys for durable files.</p>
       <pre>Alice’s owner key and one history
@@ -466,14 +467,14 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         nor a login proves which Keys.pub device is present. A supported
         <a href="https://www.w3.org/TR/webauthn-3/#prf-extension">PRF extension</a>
         could help unlock local encrypted data. The
-        <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/devices.md#hardware-and-passkeys">provider rules</a> leave that
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/devices.md#hardware-and-passkeys">provider rules</a> leave that
         option disabled until recovery and provider loss have been tested. There is
         no passkey dependency in a contact, signature or chat.</p>
       <h3 id="signer-check">What a valid signature cannot tell Bob</h3>
       <p>Keys.pub requires the <a href="https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=21">hedged mode of ML-DSA</a>.
       The signer mixes in 32 fresh random bytes each time it signs. Bob cannot
       tell from a valid signature whether that happened. Each
-      <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/history.md#signing-provider-contract">signing adapter</a>, including
+      <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/history.md#signing-provider-contract">signing adapter</a>, including
       the one used by MLS, must demonstrate this behavior and stop if its random
       source fails. Once a signed result is saved, retries resend it unchanged.</p>
     </section>
@@ -507,7 +508,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         Other clients check the history, grant, permission and MLS signatures.
         This is how they connect an MLS leaf back to the person Bob knows.
         <a href="https://www.rfc-editor.org/rfc/rfc9750.html#section-6.7">The MLS architecture describes the multi-device model</a>.</p>
-      <p>An <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#invitations-and-joining">invitation</a> names the
+      <p>An <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#invitations-and-joining">invitation</a> names the
       current point, who will commit the change, every device in the resulting
       audience and whether the result is a direct chat or a group. That last
       detail matters. Alice and Bob could be the last two people in a group.</p>
@@ -515,7 +516,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       to those terms. The committer releases the encrypted joining message, called
       a <em>Welcome</em>, only after installing the matching change. A new audience
       or a different parent needs a fresh agreement.</p>
-      <p>Keep one <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#from-one-key-to-a-group">MLS group</a>
+      <p>Keep one <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#from-one-key-to-a-group">MLS group</a>
         for the conversation. The sender encrypts once and sends identical ciphertext
         to the other admitted devices, including their own phone. Every sender reviews
         an unfamiliar device before sending. The limit is 256 tree positions, including
@@ -552,11 +553,11 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       the change. Each affected chat still shows <strong>Rekey pending</strong>
       until it installs a change excluding the Mac. <strong>Removed here</strong>
       describes this device’s view. Bob may still be offline.</p>
-      <p>If the Mac was Alice’s only leaf, she cannot act inside the chat herself.
-        The other direct participant can remove it and later admit a fresh device for
-        the same verified Alice. An existing group needs an administrator to readmit
-        a person with no remaining membership. Without a surviving participant,
-        starting again may be the only option.</p>
+      <p>If the Mac was Alice’s only device in a direct chat, Bob can remove
+        it using her signed withdrawal. The chat pauses with one device.
+        Once Bob verifies Alice’s new grant, he can admit her new phone to
+        the same conversation. In a group, an <a href="#concurrency">eligible
+        administrator</a> must readmit someone whose last device was removed.</p>
       <h3>If the owner might have been copied</h3>
       <p>A phone that can chat cannot settle who controls the owner. A signature
         from the disputed key cannot settle it either. Freeze the identity and
@@ -572,7 +573,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
           <tr><th scope="row">Earlier encrypted files</th><td>An original decryption secret or another original recipient able to help.</td></tr>
         </tbody>
       </table>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/devices.md#losing-a-device">loss procedure</a> cannot
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/devices.md#losing-a-device">loss procedure</a> cannot
         retrieve plaintext, recall ciphertext or instantly warn an unreachable peer.
         The interface should show which conversations still need attention.</p>
     </section>
@@ -582,7 +583,8 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       <p>Adding Alice’s phone kept the conversation between two people. Adding Carol
         changes that promise. There are two useful choices.</p>
       <h3 id="first-group-message">Turn this chat into a group</h3>
-      <p>Carol approves the exact new audience and supplies a package naming Alice’s
+      <p>Alice and Bob first agree to show Carol the proposed audience.
+        Carol approves those devices and supplies a package naming Alice’s
         proposing device and Bob’s committing device. Alice’s phone sends a signed
         MLS proposal. Bob’s laptop approves that exact proposal and commits it with
         the change from direct to group. Two devices of Alice’s cannot fill both roles.</p>
@@ -590,10 +592,21 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         who sent it, the group, her package and the resulting audience. The existing
         members check the two approvals. A Welcome by itself cannot show her all
         earlier private events.</p>
-      <p>Alice and Bob see a boundary in their timeline. The conversation ID stays
-        the same, so its private and group phases are linkable. Carol starts at that
-        boundary. Drafts stop for review. Old replies, previews and file keys cannot
-        cross it automatically. A group later reduced to two people remains a group.</p>
+      <p>Alice and Bob see a boundary in the timeline. The same conversation
+        ID links the private and group phases. Carol starts at that boundary.
+        Drafts stop for review. Old replies, previews and file keys cannot cross
+        automatically. A group reduced to two people remains a group.</p>
+      <h3 id="decline">What if Bob says no?</h3>
+      <p>Alice’s proposal may already be waiting in Bob’s MLS library. A general
+        key update could include that proposal. Bob asks for a key update with
+        <strong>no proposals and no Welcome</strong>. His device checks that the
+        chat is still direct and only the original devices remain.
+        If another device committed a change first, pause and compare histories.</p>
+      <p>For <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#construct-exactly-the-approved-change">every group change</a>,
+        the app tells MLS exactly what it may sign. Only an approved expansion
+        can use a queued proposal, and only the one Bob reviewed. If the signed
+        result differs, hold it for investigation. Signing a second choice
+        for the same point could create a fork.</p>
       <h3 id="separate-group">Start a separate group</h3>
       <p>If Alice and Bob want to preserve their private thread, they make a new group
         with fresh keys and a new ID. Each invited device agrees to the same roster
@@ -603,8 +616,13 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         Any named administrator with a current, eligible device can admit or remove
         a person. For a new independent group the creator can name up to eight.
         An expanded direct chat keeps both founders. Changing this list takes a new
-        group. This keeps the <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#expanding-a-direct-chat">approval rules</a>
+        group. This keeps the <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#expanding-a-direct-chat">approval rules</a>
         simple at the cost of flexibility.</p>
+      <p>Before confirming, ask who could admit a replacement if the creator lost
+        every device. Offer a second trusted administrator or invite another
+        independently held device of an administrator. Both arrangements give
+        real powers. Require a deliberate choice and warn when only one
+        administrative device remains.</p>
       <h3 id="large-groups">What 255 invitations cost</h3>
       <p>In a test with <code id="p2-seats">256</code> devices, the creator prepared
       255 Welcomes. Each had its own encrypted secret and the same encrypted
@@ -614,16 +632,17 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         <caption>One founding batch, measured in bytes</caption>
         <thead><tr><th scope="col">What is counted</th><th scope="col">Bytes</th></tr></thead>
         <tbody>
-          <tr><th scope="row">One complete Welcome</th><td><code id="p2-welcome">2,189,863</code></td></tr>
-          <tr><th scope="row">Common encrypted part</th><td><code id="p2-common">2,188,566</code></td></tr>
-          <tr><th scope="row">Stored Welcome data</th><td><code id="p2-stored">2,519,301</code></td></tr>
-          <tr><th scope="row">Welcome data sent to all 255</th><td><code id="p2-sent">558,415,065</code></td></tr>
+          <tr><th scope="row">One complete Welcome</th><td><code id="p2-welcome">2,189,349</code></td></tr>
+          <tr><th scope="row">Common encrypted part</th><td><code id="p2-common">2,188,052</code></td></tr>
+          <tr><th scope="row">Stored Welcome data</th><td><code id="p2-stored">2,518,787</code></td></tr>
+          <tr><th scope="row">Welcome data sent to all 255</th><td><code id="p2-sent">558,283,995</code></td></tr>
         </tbody>
       </table>
-      <p>Each device still receives one full Welcome with only its own slot.
-      The sender <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#store-a-batch-of-welcomes-once">tracks each delivery</a>
-      separately. The Commit, contact data and bookkeeping cost extra. These are
-      measurements from one run, and implementations must check their actual sizes.</p>
+      <p>Each device still receives a complete Welcome with just its own slot.
+        The sender <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#store-a-batch-of-welcomes-once">tracks each delivery</a>
+        separately. Including the <code id="p2-commit">3,139,266</code>-byte Commit,
+        the sender would retain <code id="p2-with-commit">5,658,053</code> bytes
+        before contact data and bookkeeping. Implementations must measure their own output.</p>
     </section>
 
     <section>
@@ -641,23 +660,38 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         people whose online hours never overlap. It can observe timing, sizes and
         routes. It can delay or drop messages. No relay can make an offline device
         process a withdrawal or erase a key.</p>
+      <h3 id="catch-up">When Bob already belongs to the group</h3>
+      <p>For a normal gap, a peer can resend the <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md#ordinary-catch-up">original encrypted handshakes</a>
+        in order, each proposal before the Commit that uses it. Check Bob’s exact device
+        belonged throughout and can still receive them. Keep a bounded cache separate
+        from the signed evidence used to compare histories. It needs no old message keys.</p>
+      <p>In one trial Bob left his laptop at epoch 1. Alice admitted Carol at 2 and
+        Carol updated her keys at 3. Bob later received both changes, but his library
+        rejected the first because Carol’s original package had expired. Her update
+        came too late to help him process it.</p>
+      <p>Keep those checks enabled. The draft requires Bob and Alice to verify the
+        intervening history and approve the current audience, including Carol.
+        Given those approvals, Bob could <a href="#repair">rejoin at epoch 4</a> on the same laptop.
+        He gained no keys for the gap. Missing evidence would have stopped this route.</p>
       <h3 id="expiry">Why Carol’s fresh invitation might fail</h3>
       <p>Bob joined last month. His original leaf can still carry the expired
       dates from his package. Alice and Bob can keep talking. Carol, joining now,
       checks the <em>entire</em> tree and could reject Bob’s old leaf.</p>
       <p>Before asking Carol to agree, Alice checks the
-      <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#check-the-whole-tree-before-inviting">proposed tree</a>.
+      <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#check-the-whole-tree-before-inviting">proposed tree</a>.
       If Bob needs to renew his leaf, he performs an ordinary key update called
       a <em>Refresh</em>. That changes the group point, so Carol approves the
       invitation afterwards. If Bob is away, the invitation can wait. Expiry
       alone never removes him.</p>
-      <p>The sender checks again before committing and before delivering the
-      Welcome. If it becomes unusable in transit, treat Carol’s installed leaf
-      as having access. Pause affected releases. Carol and a continuing device can
-      explicitly confirm the exact admission and current group over an independent
-      private channel, then <a href="#repair">replace her leaf</a> with fresh keys.
-      Otherwise arrange authorized removal or keep the hold. Silence proves nothing
-      about who read a message.</p>
+      <p>If a Welcome expires in transit, assume the admitted device could have
+        received access. Hold affected releases. Carol and a continuing member
+        must compare her original private reservation, the installed admission and
+        the current audience. They can then approve a fresh join. Without that proof,
+        wait or arrange an authorized removal.</p>
+      <p>Suppose two devices miss their first Welcomes. Replacing one leaves
+        the other expired. If neither can refresh, a sponsor can replace both
+        together. Each device must qualify separately and everyone involved must
+        approve the same pair. Silence never counts as consent.</p>
       <h3>What forward secrecy covers</h3>
       <p>If someone obtains today’s live state, old message keys that were properly
         erased should be beyond its reach. Each device must actually advance its state
@@ -702,7 +736,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         key for up to 30 days from creation. Saving, declining or losing membership
         can clear it sooner. Once the key is gone a late copy of the encrypted object
         may be useless. Expiry cannot delete something Bob saved.</p>
-      <p>There is one <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/messages.md#mls-attachments">transfer format</a>.
+      <p>There is one <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/messages.md#mls-attachments">transfer format</a>.
         Delivery now or later changes how long the bytes wait. If the audience changes,
         the old send approval ends. Sending the file to Carol requires a fresh decision
         and fresh encryption. Delivery failure never creates a durable archive.</p>
@@ -730,7 +764,7 @@ Body
         (HPKE) and adds 1,168 bytes. A signed Archive also binds the sender’s signature
         to this particular header. The number of slots, length and presence of a
         signature are visible. The slots carry no recipient IDs.</p>
-      <p>One <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/messages.md#one-reader-two-release-decisions">file reader</a>
+      <p>One <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/messages.md#one-reader-two-release-decisions">file reader</a>
       checks the chunks, total length and end of the stream in private staging.
       For a chat file it checks the descriptor and key lifetime before saving.
       For an Archive it checks the recipient slot, header and any signature.
@@ -742,7 +776,7 @@ Body
         next year cannot open today’s file.</p>
       <p>A withdrawal stops using that key for future exports once known.
         A retained key can still open old files under a trusted format.
-        The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/messages.md#archive-envelope">Archive rules</a>
+        The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/messages.md#archive-envelope">Archive rules</a>
         and <a href="https://www.rfc-editor.org/rfc/rfc9180#section-9.7.4">HPKE’s
         recipient compromise limit</a> explain the tradeoff.</p>
     </section>
@@ -764,15 +798,17 @@ Body
         </tbody>
       </table>
       <p>Being offline leaves an administrator’s authority intact. Losing the last
-        authorized administrator is different. A surviving member can still remove
-        a provably withdrawn device. Without a remaining administrator, the group
-        pauses new content and ordinary admissions. Nobody inherits the role by default.</p>
+        administrator’s only device is different. A survivor can still remove a
+        provably withdrawn device. With no remaining administrator, new content and
+        ordinary admissions pause. Nobody inherits the role. If no eligible administrator
+        can return, members must verify a fresh group independently. A
+        <a href="#loss">direct chat</a> has a separate rule for a missing owner.</p>
       <h3 id="return">Can the same phone come back?</h3>
       <p>Suppose Carol leaves this group, keeps her healthy phone and still uses
       it in another group. After the old membership has ended and every removal
       is settled, an administrator can invite her back. She reviews the current
       audience and accepts with fresh MLS keys. The phone can keep its
-      <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#return-after-removal">existing device grant</a>.
+      <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#return-after-removal">existing device grant</a>.
       Her new membership begins at that admission. It grants no earlier messages.</p>
       <p>If Carol was a named administrator, her return restores that power and
       needs explicit confirmation. A lost, copied or withdrawn device needs a
@@ -780,12 +816,12 @@ Body
       <h3>When two devices act at once</h3>
       <p>Two valid Commits can start from the same parent. Devices check what is
         available together, pick a single successor and keep evidence of the choice.
-        They use <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#choosing-one-successor">a fixed order</a>.</p>
+        They use <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#choosing-one-successor">a fixed order</a>.</p>
       <ol>
         <li>Expel a person.</li>
         <li>Remove devices with signed evidence of withdrawal.</li>
         <li>Admit a device or expand a direct chat.</li>
-        <li>Refresh keys or replace a stranded leaf during repair.</li>
+        <li>Refresh keys or replace stranded leaves.</li>
       </ol>
       <p>Within a class, compare the complete owner ID and then the device grant
         in byte order. Two different actions by the <em>same device</em> at the
@@ -794,7 +830,8 @@ Body
       <p>Peers that see different candidates can still install different outcomes.
         An unchosen Add gets no Welcome. An authenticated expulsion or withdrawal
         survives even when a competing action wins. A fixed ordering rule only
-        helps once the peers have evidence to compare.</p>
+        helps once the peers have evidence to compare. Before clearing the candidates,
+        each device saves every verified expulsion, even one nobody installed.</p>
     </section>
 
     <section>
@@ -809,38 +846,94 @@ Body
 After reconnecting
   Continue one branch and complete both removals</pre>
       <ol>
-        <li><strong>Find the common point.</strong> If one side is simply behind,
-          process the missing changes in order. Different successors to the same
-          verified point require a pause.</li>
-        <li><strong>Compare the evidence.</strong> Over an independent private
-          channel, check the <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/reconnect.md#what-the-mls-adapter-must-supply">original signed changes</a>,
-          their parents, senders and permissions. Keep this evidence encrypted.
-          Erase old message keys. A signature records an action. It cannot prove
-          a remote device decrypted or installed it.</li>
+        <li><strong>Find the common point.</strong> Check every history. If one
+          side is merely behind, try <a href="#catch-up">ordinary catch-up</a>.
+          A third, slower peer cannot move the fork earlier than the point
+          where the leading histories actually diverged.</li>
+        <li><strong>Check each action.</strong> Compare the
+          <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md#what-the-mls-adapter-must-supply">original signed changes</a>
+          over an independent, verified private channel. Check every device
+          that could read the comparison. A valid signature identifies the signing device.
+          It cannot prove a remote device installed it or disclosed every alternative.</li>
         <li><strong>Continue one history.</strong> Apply the
-          <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#choosing-one-successor">ordering rule</a> at each split.
-          If Alice’s branch wins, an administrator must still remove Dan. Carry
-          withdrawals across both branches. Never merge live keys, resend old
-          plaintext or import an invitation from a discarded branch.</li>
+          <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#choosing-one-successor">ordering rule</a> at each fork.
+          If Alice’s branch wins, an administrator must still remove Dan.
+          Carry withdrawals across both branches. Never merge live keys,
+          forward old plaintext or inherit a discarded invitation.</li>
       </ol>
-      <h3 id="repair">Who can return automatically?</h3>
-      <p>Suppose Bob’s phone is stranded. A continuing device can sponsor it if
-      both remained eligible at every step, Bob still controls the phone and the
-      approved audience has stayed the same or shrunk. They agree on the current
-      point and the phone supplies fresh keys. Bob ends his discarded live state
-      before installing the Welcome in the same conversation.</p>
-      <p>One <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/reconnect.md#replace-a-stranded-leaf">replacement Commit</a>
-      removes the old leaf and adds the new one for that same device. Either
-      proposal can appear first. <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-12.3">MLS applies the removal first</a>.
-      A failed first Welcome can use this operation only after explicit review.</p>
-      <p>Carol’s case is different. Keep her signed removal and the
-      <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/reconnect.md#when-a-removal-is-complete">point that excluded her last device</a>.
-      Returning requires a new invitation. Replaying that settled removal cannot
-      expel her again. A distinct competing expulsion needs review.</p>
+      <p>A Mac can be authorized when it signs an update and withdrawn later.
+        Check that earlier action against its established history. Apply the
+        withdrawal to every new use. If the old authority is uncertain, pause.</p>
+      <h3 id="equal-heads">Both screens agree. Is Dan still in?</h3>
+      <p>Imagine a slightly different outcome. Everyone installed Alice’s change.
+        Bob also signed a valid removal of Dan, but only one device saw it and
+        nobody installed it. Comparing the latest MLS state would miss Bob’s decision.</p>
+      <p>Even with identical histories, peers <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md#decisions-alongside-the-path">compare removal records</a>.
+        They exchange references and confirmation tags, request missing
+        signed actions and check them against the original membership and authority.
+        A reference alone cannot remove anyone. Once a device verifies a new expulsion, it holds
+        messages, files and invitations until every leaf of that person is gone.</p>
+      <p>Check when Dan joined relative to the <em>parent of Bob’s removal</em>.
+        Record the <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md#when-a-removal-is-complete">point that excluded him</a>
+        on the continuing history. Dan can return by invitation after that point.
+        Repeating the same evidence cannot expel him again. An independent
+        removal or a return whose order is unclear needs review.</p>
+      <h3 id="repair">Who can rejoin the same conversation?</h3>
+      <p>A <em>sponsor</em> is an eligible device on the continuing history.
+        It can help a stranded device replace its leaf with fresh keys. The
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md#replace-a-stranded-leaf">proof required</a> depends on
+        what that device still has.</p>
+      <ul>
+        <li><strong>Verified split.</strong> A single device can rejoin automatically
+          if both devices kept their grants and membership throughout both paths,
+          the audience stayed the same or shrank, and the app has permission
+          to use the keys with no change in trust. Use a separate verified channel. Resolve removals first.</li>
+        <li><strong>Stuck behind.</strong> Prove continuous membership from the
+          last local point through the sponsor’s current point. Both sides must
+          explicitly approve the full audience and the gap in history.</li>
+        <li><strong>Missed first Welcome.</strong> The new device has no installed
+          point. Compare its original reservation with the sponsor’s verified
+          admission and subsequent history. The device relies on the sponsor
+          for that history. Both must approve the fresh join privately.</li>
+        <li><strong>Lost or withdrawn device.</strong> Use a
+          <a href="#loss">new grant and admission</a>. Someone who was expelled
+          needs a <a href="#return">deliberate invitation back</a>.</li>
+      </ul>
+      <h3 id="replacement-offer">One offer for invitations and replacements</h3>
+      <p>The same signed KeyPackage extension, <code>0xF102</code>, commits to
+        the complete <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#invitations-and-joining">offer</a>.
+        Its <code id="p2-binding">82</code> bytes contain a version, a purpose,
+        a fresh 32-byte value and a 48-byte digest. Replacement uses purpose
+        <code>05</code>. Each device signs for the same parent, sponsor, kind,
+        policy, roster and sorted list of devices being replaced. If that list
+        changes, everyone must agree again. Reusing the invitation format
+        saves a second extension and a second way to interpret a join.</p>
+      <p>Why name the devices twice? Replacing Bob alone and replacing Bob and
+        Carol together leave the same roster. In a three-device
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/vectors.json">example</a> with two administrators,
+        the offers take <code id="p2-one-offer">901</code> and
+        <code id="p2-pair-offer">997</code> bytes. The binding stays the same size.</p>
+      <details id="offer-bytes">
+        <summary>Inspect Bob’s joint offer and binding</summary>
+        <p>These public examples use unpadded Base64url. Bob’s package commits
+          to both replacements. Carol signs for the same pair with her own fresh value.
+          The example uses a simulated transcript at epoch 7.</p>
+        <p>Complete offer</p>
+        <pre><code id="p2-offer">AgVgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYACEAgIAFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYCU0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVKuZba_KwGDReLoGWZx45CiYIoaV264Taf6q8JntoSD1z2qojlLdAN1wlCWl4bmWmnAAAAAAAAAAdXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1cBU0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVKQtf0oomGUVhmlTa3mFIe7oeOHhGMBklcUDiCFWzGN8DwDhAfoe3KZ4uVwU5jhO7tU0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVKQtf0oomGUVhmlTa3mFIe7oeOHhGMBklcUDiCFWzGN8DwDhAfoe3KZ4uVwU5jhO7tuZba_KwGDReLoGWZx45CiYIoaV264Taf6q8JntoSD1z2qojlLdAN1wlCWl4bmWmnaL0aiZFL9Ly9ZCVXxwec_iBvTaovZ2R25fqSkkGCTtYW0PPv1O3qUi67XN-IaEFFAAM__0iZleVctNSv-rkPs-NFCexw_vLEk1dsUc3v3H9JMEl66nPjaHZm0QsTeqRLQ9bXef6giF1KxuVDAMJ1eO1seD9PbJVj2ym2xoE-24sX3ItvTCv3e5GYoTPMEVUez9JTRk7MXVhiGoR9cVXRT1aGmhxcYhfNFO1-zuqkWmgMBd7ySjEsgwv6Ecb85MlcRUpC1_SiiYZRWGaVNreYUh7uh44eEYwGSVxQOIIVbMY3wPAOEB-h7cpni5XBTmOE7u25ltr8rAYNF4ugZZnHjkKJgihpXbrhNp_qrwme2hIPXPaqiOUt0A3XCUJaXhuZaadovRqJkUv0vL1kJVfHB5z-IG9Nqi9nZHbl-pKSQYJO1hbQ8-_U7epSLrtc34hoQUUAAj__SJmV5Vy01K_6uQ-z40UJ7HD-8sSTV2xRze_cf0kwSXrqc-NodmbRCxN6pEtD1td5_qCIXUrG5UMAwnV47Wx4P09slWPbKbbGgT7bixfci29MK_d7kZihM8wRVR7P0rmW2vysBg0Xi6BlmceOQomCKGlduuE2n-qvCZ7aEg9c9qqI5S3QDdcJQlpeG5lpp2i9GomRS_S8vWQlV8cHnP4gb02qL2dkduX6kpJBgk7WFtDz79Tt6lIuu1zfiGhBRQ</code></pre>
+        <p>Binding inside Bob’s signed package</p>
+        <pre><code id="p2-offer-binding">AgVgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYI9ZMFB_BgPBoXgXzpuukM2R6JaScNwCSMt5pULPxJ5tX-MefNmfaYqZBvFD-6io4g</code></pre>
+      </details>
+      <p>One <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md#one-replacement-procedure">replacement Commit</a>
+        removes the listed leaves and adds a fresh leaf for each of the same devices.
+        Check every offer against the actual change.
+        <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-12.3">MLS applies removals first</a>
+        regardless of their order on the wire. Each device receives only its own
+        Welcome and begins at the new boundary.</p>
       <h3>When automatic repair has to stop</h3>
-      <p>Missing records, a lost device, conflicting authority or no independent
-      route can <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/reconnect.md">stop repair</a>. Ordinary catch-up can
-      still work. Without a surviving state, people may need a new group.</p>
+      <p>Show what is missing. A gap in the proof, a removal still to carry out
+        and a missing sponsor require different next steps. Keep pending work.
+        A peer can withhold evidence. With no independent route or surviving state,
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/reconnect.md">repair can stall</a>.</p>
       <p><a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-14">MLS leaves sequencing to the application</a>.
       Research on <a href="https://datatracker.ietf.org/doc/html/draft-kohbrok-mls-dmls-03">decentralized MLS</a>
       changes the key schedule. This draft keeps the standard schedule and pays
@@ -880,7 +973,7 @@ After reconnecting
       hybrid suite with 65 becomes available. Both sizes belong to the same
       signature family, so switching between them gives no independent fallback.</p>
       <h3>One encryption toolkit</h3>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/messages.md#suite">shared HPKE selection</a> uses
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/messages.md#suite">shared HPKE selection</a> uses
         <a href="https://www.ietf.org/archive/id/draft-irtf-cfrg-concrete-hybrid-kems-04.html#section-4.2">X-Wing</a>,
         combining <a href="https://csrc.nist.gov/pubs/fips/203/final">ML-KEM-768</a>
         and X25519, with HKDF-SHA384 and ChaCha20-Poly1305. MLS and Archive reuse
@@ -908,7 +1001,7 @@ After reconnecting
       <p>Identity, document, Archive and chat versions are authenticated independently.
         A client accepts only combinations it implements and its local policy allows.
         A larger version number has no special authority. A peer cannot negotiate
-        a fallback. The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/transitions.md#dependency-inventory">dependency inventory</a>
+        a fallback. The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/transitions.md#dependency-inventory">dependency inventory</a>
         records where a shared component crosses these boundaries.</p>
       <ul>
         <li><strong>A chat-only problem.</strong> Block C2 and its transfers. If the
@@ -940,7 +1033,7 @@ After reconnecting
         of a warning. A fabricated replacement can still fool people who never compare.
         No migration protects copies already exposed. We follow the
         <a href="https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final">NIST guidance on cryptographic agility</a>
-        by planning and <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/transitions.md#required-rehearsal-before-release">rehearsing replacement</a>
+        by planning and <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/transitions.md#required-rehearsal-before-release">rehearsing replacement</a>
         while the original system still works.</p>
     </section>
 
@@ -950,7 +1043,7 @@ After reconnecting
         “Check a signature”. Someone checking a file can skip key creation altogether.
         Device enrollment appears when a person wants to separate their owner key
         or start a chat. Durable file access has its own setup.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/macos.md">macOS specification</a> calls for a new
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/macos.md">macOS specification</a> calls for a new
         Rust core and a native Swift interface. Rust checks the signed bytes, applies
         permissions, manages encrypted storage and decides what may be released.
         Swift shows the exact operation and gathers confirmation. A narrow platform
@@ -968,17 +1061,23 @@ After reconnecting
       </ul>
       <h3 id="approval">One last check before anything leaves</h3>
       <p>Rust records what Alice approved. Just before signing, installing a
-      change or releasing any output, it <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/transitions.md#one-release-check">checks the exact operation again</a>.
+      change or releasing any output, it <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/transitions.md#one-release-check">checks the exact operation again</a>.
       A changed audience, new policy, withdrawal or lock invalidates affected work.
       Re-enabling a blocked operation never revives the old approval.</p>
       <p>Forming, expanding and repairing a chat all use
-      <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/groups.md#one-reservation-per-operation">one reservation per target</a>.
+      <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#one-reservation-per-operation">one reservation per target</a>.
       Before submission Alice can cancel and discard the unused secrets. If the
       Mac crashes after it might have sent a change, it must find out what
       happened to that exact change before trying another. Installation, Welcome
       delivery and joining are separate facts.</p>
-      <p>A restore never resumes saved live MLS state. Reading an imported
-      signature, claim or message triggers no implicit network request.</p>
+      <p>A library can consume the private KeyPackage while checking the Welcome,
+        before it stores a joined group. Rust <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/groups.md#one-durable-join">records
+        the intended join</a> before that first call. For a replacement it closes
+        the old participation first. After a crash, return a proven installation,
+        resume only proven unused work or mark the package spent. If the evidence
+        is inconclusive, show “Checking join” and wait.</p>
+      <p>A restore never brings back a used package or live MLS state. Reading
+        an imported signature, claim or message triggers no implicit network request.</p>
       <p>The first acceptance test uses two disconnected Macs. Create a key, sign
         a file and compare results. Then change one byte, restore a stale contact
         and interrupt a write. The original data should stay safe and the reason
@@ -987,24 +1086,28 @@ After reconnecting
 
     <section>
       <h2 id="evidence">22. What has been checked, and what remains open</h2>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/README.md">specification at revision <code>78cbd86</code></a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/README.md">specification at revision <code>1829c5c</code></a>
         defines the proposed formats, limits and rejection rules. The paper explains
         the decisions. There is no production client or completed security review
         behind this draft.</p>
       <h3>Reproducible today</h3>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/conformance/fixtures.swift">Swift generator</a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/fixtures.swift">Swift generator</a>
         uses CryptoKit and OpenSSL to produce public examples. An
-        <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/conformance/README.md">offline Rust suite</a> checks them.
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/README.md">offline Rust suite</a> checks them.
         Start with the <a href="#signatures">first signature</a>. Follow the same
         owner through two devices, an introduction, loss of the Mac, replacement
         and retirement. A separate set exercises site claims.</p>
-      <p>The 100 checks include interrupted owner changes, failures of signing
-      randomness, a 216-entry GitHub proof, admissions, files, competing removals
-      and local blocks. They passed on the saved examples and on a newly generated
-      set. Site responses are simulated. All published example secrets are public.</p>
+      <p>All <code id="p2-policy-tests">112</code> checks passed with both the
+        published examples and freshly generated Swift fixtures. They cover
+        interrupted owner changes, signing randomness, a 216-entry GitHub proof,
+        files, <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/decisions.rs">removals despite identical histories</a>,
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/repair.rs">replacement approvals</a> and
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/admission.rs">interrupted joins</a>. Site responses
+        are simulated. All example secrets are public.</p>
       <h3 id="provider-tests">What ran with real MLS messages</h3>
-      <p>Three <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/conformance/README.md#private-mls-handshakes">separate experiments</a>
-      used OpenMLS 0.10.0 and its libcrux provider with temporary keys.</p>
+      <p>All <code id="p2-mls-tests">9</code>
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/README.md#private-mls-handshakes">private MLS tests</a>
+        passed with OpenMLS 0.10.0, its libcrux provider and temporary keys.</p>
       <ul>
         <li>Two administrators in a four-device group removed different people.
           The test checked both signed actions against the common parent and
@@ -1016,12 +1119,25 @@ After reconnecting
         <li>One expired leaf blocked a new join while existing members could
           communicate. Refreshing before the Add worked. After a failed join,
           a Refresh and a fresh replacement also worked.</li>
+        <li>One offline member processed three updates in order. Another could
+          no longer process an old admission. With a reviewed replacement,
+          that device joined at epoch 4 and exchanged messages.</li>
+        <li>Two expired invitations blocked individual retries. One joint
+          replacement worked with two fresh leaves and separate Welcomes.</li>
+        <li>With a proposal queued, the <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/mls/commit.rs">Commit builder</a>
+          expanded a chat on approval or refreshed it without admitting anyone on decline.</li>
+        <li>Abandoning a staged Welcome left no installed group, and the
+          provider could no longer find the consumed package for a retry.</li>
+        <li>A peer removed Alice’s lost device. Her new grant let her rejoin
+          the same direct chat with fresh keys. Messages worked both ways.</li>
       </ul>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/78cbd86f0b5af0b3078e1a268a0059202de95413/docs/spec/conformance/mls/evidence.rs">signer test</a> covers
-      two outgoing removal records checked against live results. It assumes the
-      application approvals. Automatic repair still needs a general way to
-      retain sent and received changes and independently check a discarded
-      branch without its old secrets.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/mls/lifecycle.rs">provider trials</a> use
+        in-memory state and assume application approvals. The
+        <a href="https://github.com/keys-pub/keys/blob/1829c5c6a110639c5482031c9ebeb02effd6bd5b/docs/spec/conformance/mls/evidence.rs">signer test</a> checked two
+        outgoing removals against live installations. The equal-head case with
+        an uninstalled action runs in the policy model. Automatic repair still
+        needs independent validation of sent and received records, discarded
+        histories, durable storage and erasure.</p>
       <h3>Before anyone depends on it</h3>
       <ol>
         <li>Obtain independent review of the formats, threat model, provider checks,
@@ -1029,7 +1145,8 @@ After reconnecting
           independently and test malformed, truncated and conflicting inputs.</li>
         <li>Run two independent MLS implementations through offline joining,
           multi-device loss, group expansion and partitions. Confirm which devices
-          can actually decrypt at each boundary, including after a crash.</li>
+          can actually decrypt at each boundary. Deliver a previously unseen
+          removal at equal heads, restart, approve a return and replay the old proof.</li>
         <li>Test real hardware, optional unlock providers, authorized site accounts,
           local storage, deletion and recovery on a clean machine. Demonstrate
           what is permanently lost in each failure.</li>
