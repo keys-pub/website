@@ -1,6 +1,6 @@
 // Node 24.6+ with ML-DSA support. Check both papers and their public examples offline.
 import assert from 'node:assert/strict'
-import { createHash, createPublicKey, verify } from 'node:crypto'
+import { createHash, createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 const papers = new Map()
@@ -98,18 +98,19 @@ function digest(...parts) {
   return createHash('sha384').update(Buffer.concat(parts)).digest()
 }
 const domain = label => Buffer.from('keys.pub/2/' + label + '\0')
-const format = Buffer.of(2)
+const i3 = Buffer.of(3)
+const a2 = Buffer.of(2)
 const s3 = Buffer.of(3)
 const owner = sample('owner')
-assert.equal(owner, 'keys12dryanzatp3p4praw92azn6ks6dpchrzzlx3fmt7em42gkngpszaauj2xykgxzl6z8r0eexft3z55gzsm6x')
-const identity = decode('U0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVK', 48)
+assert.equal(owner, 'keys1e23c6zv6vpme3gmrk67j9rmqel66vgtrck5cxphdv09nuf00l5hkaa7jyr2xqsdrxla5hz7rz5l0jknp3nn')
+const identity = decode('yqONCZpgd5ijY7a9Io9gz_WmIWPFqYMG7WPLPiXv_S9u99Ig1GBBozf7S4vDFT75', 48)
 const contact = sample('contact')
 assert(contact.startsWith(owner + '.'))
-const bundle = Buffer.concat([identity, decode(contact.slice(owner.length + 1), 5418 - 48)])
-assert.equal(bundle[48], 2)
+const bundle = Buffer.concat([identity, decode(contact.slice(owner.length + 1), 5834 - 48)])
+assert.equal(bundle[48], 3)
 const publicKey = bundle.subarray(49, 2001)
-assert.deepEqual(digest(domain('identity'), format, publicKey), identity)
-assert.equal(bundle.readUInt16BE(2001), 3415)
+assert.deepEqual(digest(domain('identity'), i3, publicKey), identity)
+assert.equal(bundle.readUInt16BE(2001), 3831)
 
 // RFC 9881 SubjectPublicKeyInfo with an absent parameters field and the
 // 1,952-byte raw ML-DSA-65 public key as the BIT STRING's contents.
@@ -129,15 +130,15 @@ function authenticate(record, label, key = ownerKey) {
 }
 
 const create = authenticate(bundle.subarray(2003), 'history')
-assert.deepEqual(create, Buffer.concat([identity, format, Buffer.alloc(7), Buffer.of(1), identity, Buffer.of(1)]))
+assert.deepEqual(create.subarray(0, 106), Buffer.concat([identity, i3, Buffer.alloc(7), Buffer.of(1), identity, Buffer.of(1)]))
 const head = digest(domain('head'), create)
 assert.deepEqual(head, decode(sample('head'), 48))
 
 const armor = 'keys.pub/2/signature '
 assert(sample('signature').startsWith(armor))
 const record = decode(sample('signature').slice(armor.length), 5512)
-const signer = digest(domain('signer'), format, publicKey)
-assert.deepEqual(record.subarray(0, 50), Buffer.concat([signer, s3, format]))
+const signer = digest(domain('signer'), i3, publicKey)
+assert.deepEqual(record.subarray(0, 50), Buffer.concat([signer, s3, i3]))
 assert.deepEqual(record.subarray(50, 2002), publicKey)
 const signed = authenticate(record, 'content')
 assert.equal(signed.length, 2203)
@@ -159,6 +160,7 @@ const [revision] = pins
 assert.match(revision, /^[a-f0-9]{40}$/)
 assert(paper.includes('specification at revision <code>' + revision.slice(0, 7) + '</code>'))
 for (const section of [
+  'history.md#padded-device-registry', 'conformance/registry.rs', 'conformance/registry_tests.rs',
   'messages.md#verify-the-header-first', 'delivery.md#exchange', 'delivery.md#resource-limits',
   'conformance/README.md#delivery-before-data', 'conformance/delivery.rs', 'conformance/vectors.rs',
   'macos.md#receive-a-network-transfer',
@@ -181,28 +183,28 @@ function count(name) {
   assert.match(s, /^[1-9]\d{0,2}(,\d{3})*$/)
   return Number(s.replaceAll(',', ''))
 }
-// A minimal, still-live contact has a 2-byte framing length before each
-// subsequent commitment. Only the bytes after the ID use Base64url.
-const fullSize = events => owner.length + 1 + Math.ceil(4 * (bundle.length + (events - 1) * (3463 + 2) - 48) / 3)
-assert.equal(count('claim-contact'), fullSize(216))
+// The Gist example uses a Create followed by claim-sized events with a 2-byte framing length.
+// A shorter registry-only update can shift the boundary. Only bytes after the ID use Base64url.
+const fullSize = events => owner.length + 1 + Math.ceil(4 * (bundle.length + (events - 1) * (3879 + 2) - 48) / 3)
+assert.equal(count('claim-contact'), fullSize(193))
 assert.equal(count('claim-part') + 2, 1_000_000)
-assert(fullSize(215) < count('claim-part') && fullSize(216) > count('claim-part'))
-const maxContact = 2001 + 2 * (2 + 3415) + 1022 * (2 + 3463)
+assert(fullSize(192) < count('claim-part') && fullSize(193) > count('claim-part'))
+const maxContact = 2001 + 2 * (2 + 3831) + 1022 * (2 + 3879)
 const maxFull = owner.length + 1 + Math.ceil(4 * (maxContact - 48) / 3)
 const maxPost = Buffer.byteLength('keys.pub/2/claim ') + maxFull + 1 + Math.ceil(4 * 287 / 3) + 2
 assert.equal(count('max-contact'), maxContact)
 assert.equal(count('max-post'), maxPost)
 assert.equal(count('max-parts'), Math.ceil(maxPost / count('claim-part')))
 
-// Check each independent private frame against the same one-entry public
-// contact. The printed data is synthetic. No discovery or fetch is implied.
+// Check each private frame against the owner key in the public contact.
+// A signed grant alone does not establish current registration.
 function permission(name, size, kind) {
   const frame = decode(sample(name), size)
   const p = authenticate(frame, 'permission')
-  assert.deepEqual(p.subarray(0, 50), Buffer.concat([identity, format, Buffer.of(kind)]))
+  assert.deepEqual(p.subarray(0, 50), Buffer.concat([identity, i3, Buffer.of(kind)]))
   return p
 }
-const deviceSize = 50 + 1 + 1952 + 3309
+const deviceSize = 50 + 1 + 1952 + 48 + 3309
 const recipientSize = 50 + 1 + 48 + 1216 + 3309
 const withdrawalSize = 50 + 48 + 3309
 assert.equal(count('device-size'), deviceSize)
@@ -212,29 +214,124 @@ const mac = permission('mac', deviceSize, 1)
 const phone = permission('phone', deviceSize, 1)
 assert.equal(mac[50], 3)
 assert.equal(phone[50], 2)
-const macKey = mac.subarray(51)
+const macKey = mac.subarray(51, -48)
 assert(!macKey.equals(publicKey))
-assert(!phone.subarray(51).equals(publicKey))
-assert(!phone.subarray(51).equals(macKey))
+assert(!phone.subarray(51, -48).equals(publicKey))
+assert(!phone.subarray(51, -48).equals(macKey))
 const grant = p => digest(domain('grant'), p)
 const linked = permission('linked', recipientSize, 2)
-assert.deepEqual(linked.subarray(50, 99), Buffer.concat([format, grant(mac)]))
+assert.deepEqual(linked.subarray(50, 99), Buffer.concat([a2, grant(mac)]))
 const closed = permission('withdraw-mac', withdrawalSize, 3).subarray(50)
 assert.deepEqual(closed, grant(mac))
 assert(!closed.equals(grant(phone)) && !closed.equals(head))
 const macDocument = authenticate(decode(sample('mac-signature'), 5512), 'content', key65(macKey))
 assert.deepEqual(macDocument, Buffer.concat([
-  digest(domain('signer'), format, macKey), s3, format, macKey,
+  digest(domain('signer'), i3, macKey), s3, i3, macKey,
   identity, grant(mac), signed.subarray(2098),
 ]))
 assert.equal(bundle.length, 2003 + create.length + 3309)
 assert(!/GrantDevice|RevokeDevice|GrantArchive|RevokeArchive/.test(paper))
 console.log('Verified the two private device certificates, linked Archive, Mac document and exact withdrawal.')
 
+// Replay the original signed public records. A reader of the chain can
+// check its shape and linkage without any of the private certificates.
+const history = Buffer.concat([bundle, decode(sample('suffix'), 21262 - 5834)])
+function snapshots(bytes) {
+  assert.deepEqual(bytes.subarray(0, 2001), bundle.subarray(0, 2001))
+  const result = []
+  const nonces = new Set()
+  const seen = new Set()
+  const ops = [1, 9, 10, 11, 3]
+  let previous = identity
+  let introduction
+  let offset = 2001
+  for (const [i, op] of ops.entries()) {
+    assert(offset + 2 <= bytes.length)
+    const size = bytes.readUInt16BE(offset)
+    offset += 2
+    assert([3831, 3879].includes(size) && offset + size <= bytes.length)
+    const frame = bytes.subarray(offset, offset + size)
+    assert.deepEqual(frame.subarray(0, 49), Buffer.concat([identity, i3]))
+    const event = authenticate(frame, 'history')
+    offset += size
+    assert.equal(event.readBigUInt64BE(49), BigInt(i + 1))
+    assert.deepEqual(event.subarray(57, 105), previous)
+    assert.equal(event[105], op)
+    assert.equal(size, [9, 10].includes(op) ? 3879 : 3831)
+    if (op === 9) introduction = event.subarray(106, 154)
+    if (op === 10) assert.deepEqual(event.subarray(106, 154), introduction)
+    previous = digest(domain('head'), event)
+    const snapshot = event.subarray(-416)
+    const nonce = snapshot.subarray(0, 32)
+    const slots = Array.from({ length: 8 }, (_, j) => snapshot.subarray(32 + j * 48, 80 + j * 48))
+    assert(!nonces.has(nonce.toString('hex')))
+    nonces.add(nonce.toString('hex'))
+    for (const [j, value] of slots.entries()) {
+      assert.equal(value.length, 48)
+      if (j) assert(Buffer.compare(slots[j - 1], value) < 0)
+      assert(!seen.has(value.toString('hex')))
+      seen.add(value.toString('hex'))
+    }
+    result.push({ context: event.subarray(0, 105), nonce, slots })
+  }
+  assert.equal(offset, bytes.length)
+  return result
+}
+const entries = snapshots(history)
+const show = bytes => bytes.subarray(0, 4).toString('hex')
+for (const [i, entry] of entries.entries()) {
+  assert.equal(sample('slots-' + (i + 1)), entry.slots.map(show).join(' '))
+}
+for (const offset of [2001, 2003 + 106, 5834 + 2 + 154, 13596 + 2 + 106 + 32, history.length - 1]) {
+  const bad = Buffer.from(history)
+  bad[offset] ^= 1
+  assert.throws(() => snapshots(bad), assert.AssertionError)
+}
+assert.throws(() => snapshots(history.subarray(0, -1)), assert.AssertionError)
+
+// Check just one authorization at a time. A known private denial always
+// overrides registration. Omission after enrollment needs no such notice.
+function lookup({ context, nonce, slots }, p) {
+  const expected = createHmac('sha384', p.subarray(-48))
+    .update(Buffer.concat([domain('device-slot'), context, nonce, grant(p)])).digest()
+  const matches = slots.filter(value => timingSafeEqual(value, expected))
+  assert(matches.length <= 1)
+  return matches[0]
+}
+function states(p, events, denied = false) {
+  let status = 'pending'
+  return events.map(entry => {
+    if (lookup(entry, p)) {
+      assert.notEqual(status, 'closed', 'a removed grant reappeared')
+      status = 'active'
+    } else if (status === 'active') {
+      status = 'closed'
+    }
+    return denied ? 'closed' : status
+  })
+}
+for (const [name, p] of [['mac', mac], ['phone', phone]]) {
+  for (const secret of [p.subarray(51, -48), p.subarray(-48), grant(p)]) {
+    assert(!history.includes(secret))
+  }
+  for (const [i, entry] of entries.entries()) {
+    const match = lookup(entry, p)
+    assert.equal(sample(name + '-' + (i + 1)), match ? show(match) : '—')
+  }
+}
+assert(!mac.subarray(-48).equals(phone.subarray(-48)))
+assert.deepEqual(states(mac, entries), ['pending', 'active', 'active', 'closed', 'closed'])
+assert.deepEqual(states(phone, entries), ['pending', 'active', 'active', 'active', 'closed'])
+assert(states(mac, entries, closed.equals(grant(mac))).every(state => state === 'closed'))
+assert.throws(() => states(mac, [entries[1], entries[3], entries[2]]), /reappeared/)
+assert(!lookup(entries[1], Buffer.concat([mac.subarray(0, -48), phone.subarray(-48)])))
+assert(!lookup({ ...entries[1], nonce: entries[2].nonce }, mac))
+console.log('Verified five signed registries, all forty displayed slots, both private grant histories and removal without a private notice.')
+
 // Verify the separate upload example as a relay. No private certificate or
 // plaintext descriptor is needed. Ready itself needs the authenticated session.
 const routeKey = decode(sample('route-key'), 1952)
-for (const other of [publicKey, macKey, phone.subarray(51)]) assert(!routeKey.equals(other))
+for (const other of [publicKey, macKey, phone.subarray(51, -48)]) assert(!routeKey.equals(other))
 const challenge = decode(sample('challenge'), 82)
 const request = decode(sample('request'), 3439)
 const ready = decode(sample('ready'), 82)
@@ -298,7 +395,7 @@ function take(n) {
 assert.deepEqual(take(2), Buffer.of(2, 5)) // C2, Repair
 assert.deepEqual(take(32), Buffer.alloc(32, 96))
 assert.equal(take(2).readUInt16BE(), policySize)
-assert.deepEqual(take(3), Buffer.of(2, 2, 0)) // Direct at formation
+assert.deepEqual(take(3), Buffer.of(2, 3, 0)) // Direct at formation
 take(32)
 assert.equal(take(1)[0], 2)
 const admins = [take(48), take(48)]
