@@ -39,7 +39,7 @@
     [id] { scroll-margin-top: 1.5rem; }
     code, pre { font-size: .9em; }
     pre { white-space: pre-wrap; }
-    #example-bytes section, #permission-bytes section { max-height: 15rem; overflow: auto; padding: .25rem; user-select: all; }
+    #example-bytes section, #permission-bytes section, #delivery-bytes section { max-height: 15rem; overflow: auto; padding: .25rem; user-select: all; }
     table { border-collapse: collapse; width: 100%; font-size: .95em; }
     th, td { overflow-wrap: normal; padding: .4em .6em .4em 0; text-align: left; vertical-align: top; border-bottom: 1px solid #ccc; }
     caption { margin-bottom: .5em; text-align: left; font-style: italic; }
@@ -61,7 +61,7 @@
     }
     @media print {
       body { display: block; padding: 0; font-size: 11pt; }
-      nav, .skip, footer, #example-bytes, #permission-bytes { display: none; }
+      nav, .skip, footer, #example-bytes, #permission-bytes, #delivery-bytes { display: none; }
       h1, h2, h3, caption { break-after: avoid; }
       tr, pre { break-inside: avoid; }
       a { color: inherit; }
@@ -80,6 +80,7 @@
         <li><a href="#history">Reading a sigchain</a></li>
         <li><a href="#verification">Verification order</a></li>
         <li><a href="#signatures">A worked signature</a></li>
+        <li><a href="#delivery">Refuse an upload</a></li>
         <li class="part"><a href="#claims">Public claims</a></li>
         <li><a href="#introductions">A small web of trust</a></li>
         <li class="part"><a href="#devices">Private permissions</a></li>
@@ -103,7 +104,7 @@
   <main id="paper" tabindex="-1">
     <header>
       <h1>Keys.pub Protocol 2</h1>
-      <small>Design draft · December 2026 · <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/README.md">Specification</a> · <a href="/v1/">Keys.pub Protocol 1</a></small>
+      <small>Design draft · December 2026 · <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/README.md">Specification</a> · <a href="/v1/">Keys.pub Protocol 1</a></small>
       <p>Alice signs a document. Bob checks it on a laptop with the network turned off.
         <strong>One signing key and one signed history are enough.</strong></p>
       <p>Alice can add a phone, start a chat and lose her Mac without changing a single
@@ -112,6 +113,9 @@
       <p>That privacy has a cost. When Alice withdraws the Mac, Bob can miss the news.
         The <a href="#loss">lost Mac example</a> follows the withdrawal from Alice’s
         offline owner key to each affected conversation.</p>
+      <p>Bob can <a href="#delivery">refuse a large upload</a> before the file arrives.
+        He learns who may send, how many bytes to expect and which limits apply.
+        He checks the actual bytes before opening them.</p>
       <p>This is a design draft. You can <a href="#signatures">check a signature</a>,
         <a href="#offer-bytes">inspect a recovery offer</a> and
         <a href="#evidence">run the MLS experiments</a> today. The experiments use
@@ -140,7 +144,7 @@
       <p>So Bob compares what he sees with Alice’s own trusted display. They check her ID
         and the current end of her history. He saves that exact key under the name “Alice”.
         Next time, his computer can tell him what changed. This is the whole
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/history.md#start-with-one-key">first workflow</a>.</p>
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/history.md#start-with-one-key">first workflow</a>.</p>
       <p>There is one immediate risk. If Alice keeps her only secret on the Mac, losing it
         can mean losing the identity. She can choose <a href="#devices">separate custody</a>
         before she starts relying on it.</p>
@@ -188,7 +192,7 @@
         it. For a first exchange, Alice can send a binary contact or paste a longer form
         containing the ID, a dot and the rest of the contact. The first contact takes
         5,418 bytes or 7,249 text characters. Both forms work offline.</p>
-      <p>Only a public event changes the <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/history.md#contact-exchange">full contact</a>.
+      <p>Only a public event changes the <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/history.md#contact-exchange">full contact</a>.
         Adding or withdrawing devices or decryption keys leaves <em>both</em> forms unchanged.
         A public claim changes the long form. Replacing the owner creates a new identity
         with a new short ID that needs its own comparison.</p>
@@ -221,7 +225,7 @@
         Either a copy of the owner key or a restored writer using stale state could have
         produced the conflict. A longer branch can’t settle which writer should be in control.</p>
       <h3 id="writer">What if Alice’s Mac crashes while signing?</h3>
-      <p>Alice has <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#one-writer">one writer</a> for her owner key.
+      <p>Alice has <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#one-writer">one writer</a> for her owner key.
         It keeps an encrypted journal and a separate protected record of the current
         state. Before signing it reserves the exact operation. After a crash it can
         finish only that operation. It checks and stores the result before anyone
@@ -231,11 +235,11 @@
         could present the right public contact and yesterday’s list of permissions.
         That is why the writer needs its own protection against rollback.</p>
       <p>A genuine backup from yesterday could still authorize the phone. If Alice
-      can no longer establish <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#current-writer-after-interruption">which record is current</a>
+      can no longer establish <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#current-writer-after-interruption">which record is current</a>
       or who controls the writer, owner changes and direct owner signing stop.
       She can still verify old files. To start again she must independently
       establish a new identity.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/history.md#state-transitions">six public operations</a> are Create,
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/history.md#state-transitions">six public operations</a> are Create,
         Claim, RevokeClaim, Introduce, WithdrawIntroduction and Retire. Each history
         has room for 1,024 entries. Alice always leaves enough space to withdraw
         open claims and introductions and retire the identity. Devices, routine
@@ -247,9 +251,14 @@
       <p>In the <a href="/v1/#verification">Protocol 1 JSON recipe</a> a reader locates
         the signature at bytes <code>9:97</code> and reconstructs the unsigned statement.
         That makes the position of a JSON field part of the verification rule.</p>
-      <p>Here the first 48 bytes identify the owner. One byte selects the identity format.
-        In format <code>02</code> the last 3,309 bytes are always the signature. Everything
-        before it is the original signed prefix. No field needs to be removed or reprinted.</p>
+      <p>Bob verifies <strong>one small event at a time</strong>. He reads a
+        two-byte length and accepts only 3,415 or 3,463 bytes. A history can
+        contain up to 1,024 events. He can refuse before starting, stop at the
+        first bad event or stop when his verification budget runs out.</p>
+      <p>The first 48 bytes of that event identify the owner. The next byte
+        selects the identity format. The signature covers the original 106 or
+        154 bytes with a history label. Larger objects have a different rule.
+        A <a href="#header-first">document begins with its signed header</a>.</p>
       <pre>     48 bytes   Owner ID
       1 byte    Identity format
       8 bytes   Sequence number
@@ -269,7 +278,7 @@
         authentication. It keeps a complex operation decoder away from unsigned input.
         A valid signature cannot make an illegal operation valid.</p>
       <p>Two signatures over the same input can differ because signing uses fresh randomness.
-        The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/history.md#verify-before-decoding">head covers the signed input</a>.
+        The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/history.md#verify-before-decoding">head covers the signed input</a>.
         This keeps references stable. Readers also compare the actual authenticated inputs
         when deciding whether two histories agree.</p>
     </section>
@@ -280,6 +289,19 @@
         That is 13 bytes. The detached signature record includes her public signing key,
         the identity, the grant she is using, the length and a digest of those exact bytes.
         Adding a space or changing the line ending changes the result.</p>
+      <h3 id="header-first">What Bob can check before reading the file</h3>
+      <pre>Attached     Signed header    Original bytes
+Detached     Signed header    Original supplied separately</pre>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#verify-the-header-first">S3 header</a>
+        is always 5,512 bytes. Alice first reads the original so she can sign
+        its length and digest. She signs a 2,203-byte statement and includes
+        the 3,309-byte signature right there in the header. Bob checks that
+        signature before interpreting the signed fields.</p>
+      <p>Bob now knows which key made the statement. He checks its authority
+        and decides whether to accept that size. If he declines, he need
+        never read the original. If he accepts, he still has to check all
+        13 bytes, their digest and the end of the file. Only then can the
+        software say <strong>File verified</strong>.</p>
       <p>At sequence 1, her signing key is the owner key. Her authority comes from
         <code>Create</code>. For the <a href="#one-id">test identity above</a>, the
         full head she and Bob compare is</p>
@@ -291,9 +313,9 @@
         <p><strong>Full contact</strong> · one entry · 5,418 binary bytes</p>
         <section aria-label="Full contact" tabindex="0"><code id="p2-contact">keys12dryanzatp3p4praw92azn6ks6dpchrzzlx3fmt7em42gkngpszaauj2xykgxzl6z8r0eexft3z55gzsm6x.AsTpmaIDP7DhnZ-I1iZig49oJAVXLKdW24vZYoXETfITgCrd97hzyeXj4j3HZn-f69edENAsDaPhLyAukPft0QV5YAGQdRRSw5HP2MRKPuMNfLZ5z6Lh0Qz0qlC32eZZFax3WjSG29y-3BOwL68nn0vroDOkaiSTJGVNixAHICkcfZZm9wZTB_Be-XD-eoL3W-z21-abhdofCYxkjiUhRjItTLACXpnqFVlG-41TI4mfDiqEGNmhEI6GmbReAvgxMU0D-lK9DPNnM7ZRggHh1BgFB0JsFSYmihQkXTLPreqHMVtOpy3SaWeLdFIlMdwyylb3S8ny06AGHwJOYnJEsuhpZwwQp1dZIai893HxGDJUOM6Jz0tQECx_gcPiHzeaOBIWOxwnNdUCsQwa440XAdXBPpnVeNfFiNE1Y2ywZITMpwS87NxapswJPcdm2eiHTGaPQt8AV5NcdTxcFNj6xDFw3TrRDZgcdWLzlmivRL9CYgMhTeO1Dqj63cqGhr6i5u-x7H-It2gi0j5FVmzLQ0W1CTHtAFYGJZrso0d8-rqYbGqnCdV5bztLPfB17UygTiHPJ3UrYcSqnCpY6Zkw6UBAn_y9B7ZE1QnOSjP_r4EMA7FNFrAysHGm0UYiW0dhWDE-wxgKkE3xpcDjt-9GdHkQ9wq79Ys1XuDMDWGMCvhyBwWgn8vkj0ngL2XFlUDdtqH-ExjwswNgwSBYK7OywVie4ccNITiOvoKZLj31AGKQJUUxldiLqyLdNvpsY2U9vP3EqxZibNwuEzMEKdEiJNvyJkJZEUe6RNht6lU456NuPcu1FGGzn_PjOwJyc398uRxSnzCiU2xs_mUQId4MOwz5tNIl2kp2JPeeAzdBgu_3Iasi-HmhS5Li6aISTh6fea6GfGaK4HjdqJ1eWz5l9Dg4wRV-G20eSlk7a2ldeVRR-60MJsl2C6WSmTHc0u6HY0ArVrAqH06g-vSs_NYoDClv6fu-40B9D4_nroioos4sJOITLn7z79IJ2YxjFQdehxqsGxxqi6wDXCYZDp1qBHKPhUj5tgO4J93zQomieZ6-7IpeS8k1arDS22FRyQ-fRGbBZo5ELLP0-ZqT78W8BCVvpXvGxdcR1texIu0_77J4LqAT98wLftxPbiWLIePe010of4vNI5l9mLR2VA5P1GPo6BF7VPRpT68vRIiRwoX8zZ0wXQFLPZePwk68sS9b4ooX13O2vsVD085qj9LMNrv8vaKxKsLETh51n6EuC_XR8_wTHIFSsW2fMwQFAxmbT4od7hq22bjAuVcbI0f_BINXek7moz-YxZttb1VW-xxPGt4t-YdhrH92pNvihS-qfSAYnCbaM4PvOPVDYpe9GP27UDpummPNQwd2KY2A3-Z41xwDuiqBCFV9ms28RbWAqAC15w-uDmZHgw5tHR4f1tjhZmkF9OdGAHMtPctm5cd8HboQzxKkuhQ8GPnbhLo8NRLs0K7FZv0nm7A8LCTiNRn9ZAJ1EwejtA-usAYibhfLeu0d-nz0OShlp2CAG-fSw98wXcR5076f4J3oeGg4aNOZJe8GzFRZfPtLB5W9vOUbg9XmIb7lOSYTg7Mvp1l-vbe3mlapvM4lA6lur-VPKZDUDetLmw4fhucPg6wlYccctcCAFlBTKvK-t1FaDkKBX2f7LFhjToQ1OcPko3dMJo7DMdpWxEPw52Sx-ONDPH0zvJCq0EqJzyP3PKldy7kQ5vVr7XYdLxlj6RX-ObhbD0i0-9Rv_5C3Bx-py35u4k6aNX2i_Z8lcHC6p2SyzxcXTA4X9qL3pDjkMN_XtNUV02-R7etfBSa1Q1tzni4_gyU5rnwaIGFi8u8q_fXGyYFMiDdTOk92EyVs7gHBE07GCYx1Ug9bQ52E4-SwQmHwBf0r1nN2QlQ83G2q0wCln0gC_ZWMhgM-p4QHWgBW-ukUCZdGVaRYM6PAT9MpND2k5-Wl3J2Db-U-y_MUhlpTVjwKq7G6qinfjd-lANFQa65QaA-PRQIZ-z28RjsquXCB0qeP8yCS090vLGTTXo5wiDP24sAvmIP16OLrO4EbvBn86l_5KnGLyPU2-4rXiHlzHu7WvSKawBAQ5cZlTFfiJ8iXW-_6Pszbrb1D07hFrj0aDOiXoV5sKTVN20A9x_xJ_IGQ7Y7Jbd_Phsy54hb86H1UE_mkfmOkeuFulSm4wqctcMb6Mv9y2uP2gqvs53LhnLWuanrpVF1n0C7zXQOgXAs4SpuS3bZB9yKVi5ViOQ9fa0NpIt6-lLQZxnigp0qroKgENsp7BVMdu1rYK54v-5OtnkcYsOL3s5nRlVweIq6gO3n4lcz5tXzxpZnZQBqjLMDyAf98SBmzGHtGj78zed_fSP8dfLCPwZFpD1vqqIv-Kj05a_nTVA_s88LIOW6My1tHK_Mim5G0-hlKRGx-lRZhIZgz_s_oHhtZ6q9WlVQ7KK7o_sK1Sc3JgTPe76RIyrnkuQTlg2enfM3bLYnL1jVLYHRC3m0ddUNRHL4IQxp06yVMyJtaC9cwBAbv0q5le1ElEzmN9-5wNEucBa7Ov1fys_foeb5Ozj55IHGmuwv-HabOFL-hMsMg1M8TxDr4hFnPDVdTRk7MXVhiGoR9cVXRT1aGmhxcYhfNFO1-zuqkWmgMBd7ySjEsgwv6Ecb85MlcRUoCAAAAAAAAAAFTRk7MXVhiGoR9cVXRT1aGmhxcYhfNFO1-zuqkWmgMBd7ySjEsgwv6Ecb85MlcRUoBBcxy7E3b1oZQKp-aVFqjQRElMZ5Go8Ht1AEE-eH-d91z5j6JNXPXtLB2PuZmgEAzatOsc66dbBltY_QF3QSgoEDODcRqcbSsZQjc6Ao8bY9MaAOl1Cra4gMmPFJyVRh1AXiWnPuoOedOoucb1TQCXL05keNh8BAVILbD9jzfpVwOL1JZVwBHzb8AOdbkkhPgQjdNvMP3ZKjoQV5SaLWf6HAQy3yJbh65EY78hBTwKwECoTjTGFuAxV3Rp2UmD-yo4n_nLgR6YOBD6aOXcfkJM2ABxUKuWvxhxL7a3_uCXMHAC_sk-W6fZfN6NG53yjitfU3N0yAWg91cLzM-SShY455WBAWizt5s__UJVyOfa7Kuz2CuFeaJ0x1RdkY7wZr9IUWylNhT3OC-9a1DSRe6pdXNBoAGQiO7TtdCKCMN1H9SzdkVEvj40kfviCreG4g4LEePwkssPBxv4uSbtLvj0OrjQMbMOdnVed_nJODsw7zAFmIW8gSzpYAqKEsQroglG1ptHV_hAdpuNkKolUbY7A0NxHAEPldYLAXWejC-5I_Xo0uIWokBsGWoWX7qwRE9oaOFwZP46lH07nLIDb6rX3oPUeAAnvbeZgBMz1iN2MyfaHQDuxD5wzdBNBWV5iyjZZmXPz3yrqOz280Zib-sJP4OhtrRbzZ6ccd_R7inqQHupA3O4orZl5305gXzoBNZzXZp5hergs5piKnVTZzFMmny7ogx2pWsuJO6Rq7rLcwZVgfjfDtbBOQ-abFwvL9xKXJc2F_jEFi67z9FooGgQP9X9HwFbeIs0_XeX23f7sjBEbzC6-zrfZUzlGGAkzRoh5pxze6a5_JYsJ5frxDH1ZfnPrcaEaf4eQmEtTxBPKb7kxt2tPqanuFKX62Yg5bMqvvs2r7zTheHfX3bj7Fdeshzl6pHmP350o1NM5lnL92fr2zws8-k4tU57rbTSU7G9zz92R_kBUruRppWZ7CF5Sx7uQod3w2YfZtqHoypKj-LR31NQfFYywdJuUgqhdjszRYblwumSp2fb5iytpcKZVpr8Lxxd155gJidto4ME6MqYlXSbJktlX5nMDmk1zUgHG7BHt2y5_-UGsZmzgmVquFAza30_gLbJ6djPhskUWlVy5rVJxOa63u2xNUdd2FyjMU36duWZRvVDtZFzzlU6IZ8BpZrw9stp5dfKcjXYDiZ3Rc1lRgGYKuBQIDyw-Ur8QRgZD7XtsYO3gH9L0B3B0xG4c-mRC8JULMAj98ruuhLUzRQj8ywacWBq0boMz5JGkxFIAAcvTO6YZZBJ9aY-7GuXQNOimLnix0IyJRwtWIBefytynhNG18_h4g71wqXr27xBMZ_ki7WlCTy4NLK1EBuMnIdo5g6HyAIjOYBPrycJR3YjvWG0xtGh0yYq9XC6ANtc4t5rDGGEtoZb1S7NHyQ80IBLJ7sC9hVma7hrYJSr9pLbZbCOpLj4BVUgEyO54ornm8zauYSnB4rJI-9jgjquNe61xdeNnD4IqmCsmPgL53TUgO6vsDDNc4DpS6ztHDlQWPvPRhg1T2xgZ4E_c5enmFX4eXda4U1WdUeDaveE2_Kx_zUoPlk_p_T7G0l9HweXtMlfKp9ggANLCQNJSSjKLlDZ5g9MYhiETywM9sy6DZXPJuyhJGORZFFTXio3GC1-8OPrNbOeoBAsGQtXSvWpc_GA9AC8GuMNXEm6VRbVkeJnhG3BmofXnHHd4S0D_LLvu_CcG_gs5lJD7DsgaY2CqTFctgpzN08-kWjx42G_I_azHdDNrRMGsOd5YdNxXDcKRDbkDwB2EsSbwfZI4ZDczv0dwj9b8vwWsndvQ0I4hsFFH9Eh8kEbJgeBn1KGZO-GfZm6nB9lg-nvx_8BYJglJz_hcZ6oxiIEEpsPeTiwtKTupE-U3cGVCuro2bqjMRMdW3o-UfZA6zFcPzAuK-VUMKiU51m4scFyHCaXJ2W9RJjiOAhIX1tNR64iiEtjuqHAWwUfTdnmhHt05jmAZGzHtVZ1iF-NhwnU-Wz5Qan1MjQddFmG2lHK2ZO2ydsQPc__LeFvE7jgKdjfz-J6i6vcvHtiwDhMFkgyax94Z8c6BSN3V5zITkaWXyU-zVuSY22IX1UBVrZ6q0UNE9gDD9O4770bt6EflfyLXcyz4esKmwaTPtTBhV-LFi_q_jJxabkWb4f5OugBNhyEz6xqc2qgkUVj96fSlb6ljiUvF9d9GgZrQxU39OuHiI08j00cfBRkBZs05Rx78ffzhTuyjHuxADXFx65vBc--LDlJkz5V95tUbWtyy_7yMaUZ7nfTdIS5Xujp0hL1-h4d4P-VDiv1akrUkMF0TkaSh0OFKh_bJnhrkGSLJpi5ZzIXLrnBdzTLdkVCBFjN2uBsCj8ilnUtkox2NE7P09j7ezWPoIPlq23lFziocn167t9Kmr4qmZjkvM1V-p1vlSbTiSPOcBC9VxET-uNbkkLIX6_EMHTBLcD7odfTfRwvF7mfopeiofwNbWguDm7L6x7hG_chT1BWHX_QzhHM8gyBIU2IVeyC1l2_QmRE5UEKzU3HSIV5qkf0J4X5PS41BEXrHYVXz1sZA3stwbWTVu80jGmVYw37DuLiuDoFcvwWZeyhSuR2DmLj5D6NtnshSVjXmsPJ4fhMyzpT7ejRWFqRdmkA6VJJmPCULLXLmZzonsRGcssHtCH75_iBDr2kzFHVinIe3x1w5dPMoPgniF0tGKNA5TLK_BkCpPq4meIq_7Dqbdnmtp_52foCSH6dARy_g3i1MPZgyl_IwKgCMGjc0QjXYC1S7HcKRN0nCDbEKlIXiw5NaHxKahXxPfFvRRZB2tHPsLgSpTEU1VtK7w64Abb8tuL_TjoiTPbSuMDR7fHI_qA_3EN3d-ojSOGCpbb7KTxFWQlIKxf0NBUoZqW3KnK-8CD6Ph8sAq_EmukFL1ewdbr7rCR78fueLVaSlVCE2__vz-83k24G8sj8moet9XNhA2G0GTWLe5i72EiU_exK6xmyO4T0Tl4ijvY2ZH1QUiBa5jWmnsm13IODUMyMOFmmqhiB97vc6XV5d6lFu9Zx_JRwU5H6Xi_JF-sv4MLNQVaRBUXScGxSiQy7Hy5H56_x61pLhcfzWKMpdLTNbw_hcJA7OarRGBY9JxUczvTp__ZGyCpE6bsFjafw5gbOHxojaGpO69kGGTO17GDzQ3Qk6cdiftfaTypgEr7xe_vobxMMInhljr3bDBl3DD0rZurcW15HozNV3nkNlABl8013-RMy29rCkaCSoX4RK1EX6_6YpddK-iRKL2TW7K2JOyiMpJ_hRkshiLuHu4OimdeUY7Slee2rEI7BnPmAuqz_XS29KznkwjTs0nLNFDg7kcpL7nlPcyh2paCTVF_MWC4XYYNVcKpbsJFNOhb0h77FYKJOGIAlpm_R7y3j45XkGSIaq6xcyayEQ21639BO_wtCh9niQFK93RndmgOz46o4sITrcGRmsCgAncL4epLaqF0yB2V16NSS87ZjCZIq1JpWv2S1jlOhrrD3g78tOlQK2rG9GIEHBejFI5KlfdghB9j9ZLydYNSx5UhlWGhaVW942pxVQS62VIR49n4L00Mc0YH_jexRfdf74d8icWg3_futAClFILOxBzVagG9_jJrvEnGRfg5ZftpJwb2X9rmAZr_UN43ddaFOR4Ojb-0b9x7Ci-uwXO-YSkgeqzWiCpF6hn2HTwHsHPI_SUkMxZTzWAeSHUiHSM7EDk3G9gOupi9ziIz783Y1FXL8ImbtSH37kHwbsmcforZr6oqZqhrE443tacrNDa0kQY15DL5hJQ56rgvdrJpnz7rwmqQUDrkG7ze1M7S1urCp2jL4cfr6S7osOpeap2ec-WOJ1JnYNaJFtUGIj9l6Cad0Xuvw1Vz3xUHsnGD6JfgFqfQvPyh4KGu1lZuMxTF36TbPRUxEksrDMyJlJNiwAMDI3et9T-ngAdgbqo2ERfsX3aGsNdGOO94Fr_e2XrDn1N4NabM1NOw5yvcVLwikm5T0KRb-prak4z66-1IKg_ROtT-zeZMm9r1Gl7-mRnCJHakuh54iLiqBHKQ3WN_O07hgwzp93H-G1pHDDjgGyM9XaLrg1AxI8mkPV2GbMYvTEotCLFUyPj_RW6CRGpX8f-X5f2dXqaliMwaF0mhazSIU_CqzM32qscL6IMDMeFeEUkUv8BHHgC0sUXqyCfh8fZcNftIitfCIQTK10gceW9L4CJa_w0LrYAAoAxvheviSkQgz56XeShl0tE8eG5QurJPvKW78ZhqUVWxPEpridUMMKgtIrWGeBI-0r4rEH6Jqz6MX8Fc6Nz1FMdIYn6cnvsbIG16tdnbssvRj6z7BA8yOFNfk5e57fwDh6H9AAAAAAAAAAAAAAAAAAAAAAAAAAAABg0QEx4i</code></section>
         <p><strong>Detached signature</strong> · 5,512 binary bytes</p>
-        <section aria-label="Detached signature" tabindex="0"><code id="p2-signature">keys.pub/2/signature ioe8dGYKr1CGgj5U533jMPOziT2QUN81RfA9hBYTJtO3-Z8mhQ4TZbnhiZJz7MASAgLE6ZmiAz-w4Z2fiNYmYoOPaCQFVyynVtuL2WKFxE3yE4Aq3fe4c8nl4-I9x2Z_n-vXnRDQLA2j4S8gLpD37dEFeWABkHUUUsORz9jESj7jDXy2ec-i4dEM9KpQt9nmWRWsd1o0htvcvtwTsC-vJ59L66AzpGokkyRlTYsQByApHH2WZvcGUwfwXvlw_nqC91vs9tfmm4XaHwmMZI4lIUYyLUywAl6Z6hVZRvuNUyOJnw4qhBjZoRCOhpm0XgL4MTFNA_pSvQzzZzO2UYIB4dQYBQdCbBUmJooUJF0yz63qhzFbTqct0mlni3RSJTHcMspW90vJ8tOgBh8CTmJyRLLoaWcMEKdXWSGovPdx8RgyVDjOic9LUBAsf4HD4h83mjgSFjscJzXVArEMGuONFwHVwT6Z1XjXxYjRNWNssGSEzKcEvOzcWqbMCT3HZtnoh0xmj0LfAFeTXHU8XBTY-sQxcN060Q2YHHVi85Zor0S_QmIDIU3jtQ6o-t3Khoa-oubvsex_iLdoItI-RVZsy0NFtQkx7QBWBiWa7KNHfPq6mGxqpwnVeW87Sz3wde1MoE4hzyd1K2HEqpwqWOmZMOlAQJ_8vQe2RNUJzkoz_6-BDAOxTRawMrBxptFGIltHYVgxPsMYCpBN8aXA47fvRnR5EPcKu_WLNV7gzA1hjAr4cgcFoJ_L5I9J4C9lxZVA3bah_hMY8LMDYMEgWCuzssFYnuHHDSE4jr6CmS499QBikCVFMZXYi6si3Tb6bGNlPbz9xKsWYmzcLhMzBCnRIiTb8iZCWRFHukTYbepVOOejbj3LtRRhs5_z4zsCcnN_fLkcUp8wolNsbP5lECHeDDsM-bTSJdpKdiT3ngM3QYLv9yGrIvh5oUuS4umiEk4en3muhnxmiuB43aidXls-ZfQ4OMEVfhttHkpZO2tpXXlUUfutDCbJdgulkpkx3NLuh2NAK1awKh9OoPr0rPzWKAwpb-n7vuNAfQ-P566IqKLOLCTiEy5-8-_SCdmMYxUHXocarBscaousA1wmGQ6dagRyj4VI-bYDuCfd80KJonmevuyKXkvJNWqw0tthUckPn0RmwWaORCyz9Pmak-_FvAQlb6V7xsXXEdbXsSLtP--yeC6gE_fMC37cT24liyHj3tNdKH-LzSOZfZi0dlQOT9Rj6OgRe1T0aU-vL0SIkcKF_M2dMF0BSz2Xj8JOvLEvW-KKF9dztr7FQ9POao_SzDa7_L2isSrCxE4edZ-hLgv10fP8ExyBUrFtnzMEBQMZm0-KHe4attm4wLlXGyNH_wSDV3pO5qM_mMWbbW9VVvscTxreLfmHYax_dqTb4oUvqn0gGJwm2jOD7zj1Q2KXvRj9u1A6bppjzUMHdimNgN_meNccA7oqgQhVfZrNvEW1gKgAtecPrg5mR4MObR0eH9bY4WZpBfTnRgBzLT3LZuXHfB26EM8SpLoUPBj524S6PDUS7NCuxWb9J5uwPCwk4jUZ_WQCdRMHo7QPrrAGIm4Xy3rtHfp89DkoZadggBvn0sPfMF3EedO-n-Cd6HhoOGjTmSXvBsxUWXz7SweVvbzlG4PV5iG-5TkmE4OzL6dZfr23t5pWqbzOJQOpbq_lTymQ1A3rS5sOH4bnD4OsJWHHHLXAgBZQUyryvrdRWg5CgV9n-yxYY06ENTnD5KN3TCaOwzHaVsRD8OdksfjjQzx9M7yQqtBKic8j9zypXcu5EOb1a-12HS8ZY-kV_jm4Ww9ItPvUb_-Qtwcfqct-buJOmjV9ov2fJXBwuqdkss8XF0wOF_ai96Q45DDf17TVFdNvke3rXwUmtUNbc54uP4MlOa58GiBhYvLvKv31xsmBTIg3UzpPdhMlbO4BwRNOxgmMdVIPW0OdhOPksEJh8AX9K9ZzdkJUPNxtqtMApZ9IAv2VjIYDPqeEB1oAVvrpFAmXRlWkWDOjwE_TKTQ9pOflpdydg2_lPsvzFIZaU1Y8Cquxuqop343fpQDRUGuuUGgPj0UCGfs9vEY7KrlwgdKnj_MgktPdLyxk016OcIgz9uLAL5iD9eji6zuBG7wZ_Opf-Spxi8j1NvuK14h5cx7u1r0imsAQEOXGZUxX4ifIl1vv-j7M2629Q9O4Ra49Ggzol6FebCk1TdtAPcf8SfyBkO2OyW3fz4bMueIW_Oh9VBP5pH5jpHrhbpUpuMKnLXDG-jL_ctrj9oKr7Ody4Zy1rmp66VRdZ9Au810DoFwLOEqbkt22QfcilYuVYjkPX2tDaSLevpS0GcZ4oKdKq6CoBDbKewVTHbta2CueL_uTrZ5HGLDi97OZ0ZVcHiKuoDt5-JXM-bV88aWZ2UAaoyzA8gH_fEgZsxh7Ro-_M3nf30j_HXywj8GRaQ9b6qiL_io9OWv501QP7PPCyDlujMtbRyvzIpuRtPoZSkRsfpUWYSGYM_7P6B4bWeqvVpVUOyiu6P7CtUnNyYEz3u-kSMq55LkE5YNnp3zN2y2Jy9Y1S2B0Qt5tHXVDURy-CEMadOslTMibWgvXMAQG79KuZXtRJRM5jffucDRLnAWuzr9X8rP36Hm-Ts4-eSBxprsL_h2mzhS_oTLDINTPE8Q6-IRZz1NGTsxdWGIahH1xVdFPVoaaHFxiF80U7X7O6qRaaAwF3vJKMSyDC_oRxvzkyVxFStTFpyhDw8pKYNRvlRbUVUQuCgnO0k2UMK2GiIeWUyKErBvd1M--lCgPQbDdsZuhhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVXo8bRthuk2Dkiia2tCwpqH-AwFRjDq87lFLrDXbOFGHNwTIXJpKXs7Wqn1iSIAU7cM5CfCA8dMwEoshUVDmSqv9RubjdQXiMiKCR7SwAepCVGjEMkNS_KfTfU0FVhckx7LZGRhoCOTYH4A7p-C2r9iDSrW12A9rlzKTgpF4GaTDOUgiUdzd1TukXIKJdoPBReM6cwa46_bACLeJTyW6SSHjevySINVUddJrYRneN88WQaO5TLYAdWmO_Q4I8yhptPlveYJ4lphfxHEZfjDvgJx0wlegdVwgs8Hb6QLFGLrdNTwa_7sjq6gVcSE1GZzAYQ0yRLUEgxpkPNzkk5OMafdadqI6UXEZBBQSZ99ckrxYAuHD9GRwa5-gkDYuTQR0xWWCGmqUrYui7JLTKgJKOopPC1TZ5POWqzbgxzzlwan4hc5yGrBGvoWjibZxjMlllWNhAIWCcOKMZPqskZc4qDhZwjwWNcl_1fi3A0HJKZNe_M-OTlXZ8amZVWFcRadXeuKtMDESC839CsecMtJNOLfE5sA1NTDGTwYveOaUmYfw5J-XZKTHmVW1vMtRlByb_MfZzlr_EOxj4v9p5W0RGLVh62GRhKyyteMSy_1-ecObAE-iy14mbWnz28-gjqJz49jsYuYtXNSNRq1jz-jj7MZNS7rmBEiEJgrkAvbkqtR84D1E02Ry3DAOT1t4BkyQ1Yw_tXAQVCgcDku3XD6s3zXrp-EYRpIpTg0OvCs4muwrg6m0a_yTNkoXWOGPMNfFAi9lhKaQYKuf70GQ_Lq1MdtCrUkSNH40ke5VbPgxBCjocojcU9r36VzAr76a8PomLv1h-m3bmoYBN2PWbtiGCb9Bwmpo4oVINxnH_Zm8mwT3huRjo7SwYsRWEntlPMI3O-UCjFMRsro-jAD83HGkk9pe5Uq4WgGyw7hGtdU_vs5kKjK-fSHUohc4kNFgbiaT6lmm3TAWTls1gRziSgSNGnXmX7ucso3QVtZdUrQxkTneiCotNZW6v8bC9S0UdXAMVnPEbkQVl_iwUjdeeHO_423EA3V0UBbrHE_F1HmuSeAFsHq6skzQf2gsreSfNqNyonMPhz0_ZSA5hWKOY7Fq50wnVdYURY-34jxIFdfptqFKKcyx6vCTTmje3mC0zkQtW_fY-Kd07aEZS1qSwNJD9A1tESTjz4UoX5bdj2r6irwlR-oWZ4CI0VCVsyONKLjWmD5ohmE3K4gAej106P5320cvgde2Eum2EU2CXHksNyyrQeGp-PfXRog2nGByGHFsxQ2kdGxzsVDARg68r_Yf8xw_g1rSamlYzLoTTxdi4-eLH-defiLTsXE_uQVYmlcmcCciWjme0GWNb6PuZi0aIY88vdAo_R4XnDJbewTIFw6sxXicsjlZDD3_4gETDaokp5qRApEJDijMWgVKDJyszXzLKv7SFwJGew2AW90GJE7WougldgcM1QOp--7lPXtHhH-P-Vs-So4WwC5E4gdwoD8HZ9v0pa4Fj3YoOMbyy4E21GWLDdYipMg5fxoRxh6pJbK0JaMAAtFpTMeqqKkjv2PIfQDiCleF98sgRokY38S_HlTqgcr-NaMIK1tLUP01Z9dSllK8iPoHvFmwznvJmIEzkqz5xhq_hlZcCev7DX2Bqt9ewkRl_1JxtSX-RbtL_FQAnhRkfSZiG1iSbaRGd8vhpCV71F2GRSV_N73KCc2GywtCl0fkVbZf5JEJk9qlV6tlYhx9B3V-zLtGnVlZmGc-kG0TsWiP_qLouxg3gnI3cXQZlGWM6RTPZefihSNRlftZFNOUL5A41fPXHU7rAjMLtploqHH4wsHPySAAK1HBm8_rLrDaaRWfnPw_sYWAZNq7C74AP9vKR_oAmRVAUkRkD020MZHZ18rFCiE6DMMLzjLIQT6IGQfnXM84uDNHHE_nPru8frMr1Nhju1iHqq00BrdfrHykJVQDVgWj6RotY4Rwd6LRONR5qPJ4rH7qeYWWTd3Gy2rTq_mO3K_9owFBspBGdH98zJmzhDMvvG6Z8CXeQqfm5AKHye0xo9kpH3qjW-qgcIIjQJFjmagHdG4mcvT4r8jTuIeXEoE6uUmiAK2SMhNtqHrTC-hQqJjEZsY2QwT_z653TcyekewFRYTkhfqv7pes6rXVQMwMXJOFyZr456NlWrMtSfRJ6vYwKYicbBtPfqQ9aexmKRHhBM5ZGMeBuYJiFjGVGORcD9AvqWexrVmalpHPhdRYpMxTpG5Evy5jYEso7k1Z31xcRlFMW89REx8O28e4n4w4WBfHy1ob9V3EgyR9u33AsrwWt6uCEObu5hppC7jfbMYtkpIiEeSGmbZY91-TRHggcRjik-iwrAzUj4W_SmSCwhqzMjsiikPD-n0draXBhUGMNhuCBfmSwo1fY79ryfTweaGMdjPQZu4t7594DLbw7Avr5p35-eN3fvYXWZiVotzChxTvUzJ1-F9joBdYurZwnZQ50pj6bAu57Q_XsL_jTTVN_IX5xNTPhi7P_jo0Nd8KDjIYJlwsCjrAE20ImV3duhg8uePiiJzz-YlczqEiSDq4JB9ipUZBXaLmj8uBykedqsAffWWXgal8gvQDeO0gCFxF__4UH4R3u9pZrqkt1gLn583n8hu6RwCMGaTHyR4ywreMePylpwNQ3HSDwgwoQPQoNikVxm_Ldy7Sx8_xMBCN3J75xcdR6FiofK0pjbDRmfMHnbW9Q_n311Nwp1fIzyX-ZyITySMGM3Ll0ZQ8w9dZjNjrhsWaBVRkR3r77lkq89SSMEWG2enBb85QqojUXMWNZ6meAmmgqaMwOVlpZKO8JwaqHJMPnzF0YJOEeQiRGh6HYGWGvqPWan8y8j8m1Qlr1aJeSdwgGvUYJ3VQhHQgDkaIiDFlu9WWjF0ASBaKT5Tyvimevt-IFbZp-xVynhqawHlYJ02-AqJbEOJuqmQxeUNHkZC2Xh1WrzzmmuEMhbFo2Eq0YkRf3fewyS5QmJMzDlTe8P3ZA4bSmI71qIQg6z1gmx2rFADirRcSzge69pNyFyTFOfRAUXVDlLqy8MhsKE13n6UkH66xl0E9o0_SM8mS5OS11MbLKRnroOjaz14CC5gdDfpD6vWL_SCNZDQv1JY72zeKs85EfTlwzAPhCEv0wrSE-iioVb6bRKq_w5LmhW8OnQ4GU1onB-7H0_tzxctCEvHHh-MC48K5odoT9OiZNDon02DT76FiBTK5DoZehMPgU7xLNVqCFueLJXOD0Gbcw-iAIKhvxbmBT2mNSqtyhDFtXoV6uCNMP-bJgggEf6yiuGyGe_c0XfN1Ojqg_J467XMyLMw4VAlsJbfYgMbIyjObeAHwPAk1t9-qvK5YG4fd4C5TpJ1r2rVSxfMkssIIzVIr2p_UXOoIwWpUo_s2w9pLaYpAITd7raTeQj9xx86rSMuCSzwf6t50N_F-AEbdLVLbue4ZIeBzF9eybKKmDXE3RtrCqzMqlm4C8UvIbWoOTb0YsxI3N2-0w6HaXXETU6X4BlwW2j0TnsX62r61nXgI8v24uZ37A1P4YJUsCQW2NlNgI2LQJN1lSgblkcI2fonQH989_C0FOdmrMETMmXOi5hZRbgRhuLOZ3nKRwiKgOsii2uaBA9jiE6yQeApBt5DC1J9BgGgmViZRUl-DHw97TTxQbHHE_SnTG9aKeXm-_3zZjCm_iiJG_zwlZZXX19TRFPTtKXXZ-X6W64xLhkt46B3_v_vv5kWWjNBenlxzwVNnrpWbUQ_WEH5LXcM7QGKa1ChZIPIsUdNDA4RyLhlV_FrHhYvX1_BzkqU1aLdW1qhHgFBGQflBvkiYgrslo85J_mZrmLGX5WU8ZVxRDmbOU_7RNMqHRQatXaseKm2kIYugnTYw4hc67D43nbba2fW1OE3dpRQN9G1feN-CAB_Zlqb1ntkEvYrxNFGhoX0vlAhebBYQZ0zNqE7T2R1v3pDUqmQ06fnrU_5RVYNsXrj9tq69IFIIoKKPyCDa8qDuKEwyjDS7OCekcmDpZypAtbp9Cn1MNJxLnV8xd6ILLq9AwdIFwvldImN1ALtOze79qHDqzjGrzpYR3mt4m2J8sumxAiTTfX-PfEagy0GPqIMbaVTS4Njqj6qqf3PKdArYvHKrDdDhyc5177dSscbk7pwr-bwjsfv-e8mFjsh96XGSai7jKCymGrddQIcdWuSHJJhKtEgK72hMzpbQfojsKiMCYsKk-jkHouB8jSagGYlprPZTiUTCPXwC7OXMITf9vXr5DjRi8Go61vIy8oMUzcjSt2glXCKPUAhMcLuMK8udkymAGvL738Szpt4WVJ2S7ujtxc3wE038tkXG9XOe0m65gf-4AJk4s2ZQP_xfKHeAl39RoXI-ZYhNBKK2VzyM_O0w07ZUTiAT-7zNUVLUWCInQgSR0xQaqGxDDVreqTuBCBSZ22OmOXz-RkqsfD6UJ2gsMTGAAAAAAAAAAAAAAAAAAcPFR8kKg</code></section>
+        <section aria-label="Detached signature" tabindex="0"><code id="p2-signature">keys.pub/2/signature ioe8dGYKr1CGgj5U533jMPOziT2QUN81RfA9hBYTJtO3-Z8mhQ4TZbnhiZJz7MASAwLE6ZmiAz-w4Z2fiNYmYoOPaCQFVyynVtuL2WKFxE3yE4Aq3fe4c8nl4-I9x2Z_n-vXnRDQLA2j4S8gLpD37dEFeWABkHUUUsORz9jESj7jDXy2ec-i4dEM9KpQt9nmWRWsd1o0htvcvtwTsC-vJ59L66AzpGokkyRlTYsQByApHH2WZvcGUwfwXvlw_nqC91vs9tfmm4XaHwmMZI4lIUYyLUywAl6Z6hVZRvuNUyOJnw4qhBjZoRCOhpm0XgL4MTFNA_pSvQzzZzO2UYIB4dQYBQdCbBUmJooUJF0yz63qhzFbTqct0mlni3RSJTHcMspW90vJ8tOgBh8CTmJyRLLoaWcMEKdXWSGovPdx8RgyVDjOic9LUBAsf4HD4h83mjgSFjscJzXVArEMGuONFwHVwT6Z1XjXxYjRNWNssGSEzKcEvOzcWqbMCT3HZtnoh0xmj0LfAFeTXHU8XBTY-sQxcN060Q2YHHVi85Zor0S_QmIDIU3jtQ6o-t3Khoa-oubvsex_iLdoItI-RVZsy0NFtQkx7QBWBiWa7KNHfPq6mGxqpwnVeW87Sz3wde1MoE4hzyd1K2HEqpwqWOmZMOlAQJ_8vQe2RNUJzkoz_6-BDAOxTRawMrBxptFGIltHYVgxPsMYCpBN8aXA47fvRnR5EPcKu_WLNV7gzA1hjAr4cgcFoJ_L5I9J4C9lxZVA3bah_hMY8LMDYMEgWCuzssFYnuHHDSE4jr6CmS499QBikCVFMZXYi6si3Tb6bGNlPbz9xKsWYmzcLhMzBCnRIiTb8iZCWRFHukTYbepVOOejbj3LtRRhs5_z4zsCcnN_fLkcUp8wolNsbP5lECHeDDsM-bTSJdpKdiT3ngM3QYLv9yGrIvh5oUuS4umiEk4en3muhnxmiuB43aidXls-ZfQ4OMEVfhttHkpZO2tpXXlUUfutDCbJdgulkpkx3NLuh2NAK1awKh9OoPr0rPzWKAwpb-n7vuNAfQ-P566IqKLOLCTiEy5-8-_SCdmMYxUHXocarBscaousA1wmGQ6dagRyj4VI-bYDuCfd80KJonmevuyKXkvJNWqw0tthUckPn0RmwWaORCyz9Pmak-_FvAQlb6V7xsXXEdbXsSLtP--yeC6gE_fMC37cT24liyHj3tNdKH-LzSOZfZi0dlQOT9Rj6OgRe1T0aU-vL0SIkcKF_M2dMF0BSz2Xj8JOvLEvW-KKF9dztr7FQ9POao_SzDa7_L2isSrCxE4edZ-hLgv10fP8ExyBUrFtnzMEBQMZm0-KHe4attm4wLlXGyNH_wSDV3pO5qM_mMWbbW9VVvscTxreLfmHYax_dqTb4oUvqn0gGJwm2jOD7zj1Q2KXvRj9u1A6bppjzUMHdimNgN_meNccA7oqgQhVfZrNvEW1gKgAtecPrg5mR4MObR0eH9bY4WZpBfTnRgBzLT3LZuXHfB26EM8SpLoUPBj524S6PDUS7NCuxWb9J5uwPCwk4jUZ_WQCdRMHo7QPrrAGIm4Xy3rtHfp89DkoZadggBvn0sPfMF3EedO-n-Cd6HhoOGjTmSXvBsxUWXz7SweVvbzlG4PV5iG-5TkmE4OzL6dZfr23t5pWqbzOJQOpbq_lTymQ1A3rS5sOH4bnD4OsJWHHHLXAgBZQUyryvrdRWg5CgV9n-yxYY06ENTnD5KN3TCaOwzHaVsRD8OdksfjjQzx9M7yQqtBKic8j9zypXcu5EOb1a-12HS8ZY-kV_jm4Ww9ItPvUb_-Qtwcfqct-buJOmjV9ov2fJXBwuqdkss8XF0wOF_ai96Q45DDf17TVFdNvke3rXwUmtUNbc54uP4MlOa58GiBhYvLvKv31xsmBTIg3UzpPdhMlbO4BwRNOxgmMdVIPW0OdhOPksEJh8AX9K9ZzdkJUPNxtqtMApZ9IAv2VjIYDPqeEB1oAVvrpFAmXRlWkWDOjwE_TKTQ9pOflpdydg2_lPsvzFIZaU1Y8Cquxuqop343fpQDRUGuuUGgPj0UCGfs9vEY7KrlwgdKnj_MgktPdLyxk016OcIgz9uLAL5iD9eji6zuBG7wZ_Opf-Spxi8j1NvuK14h5cx7u1r0imsAQEOXGZUxX4ifIl1vv-j7M2629Q9O4Ra49Ggzol6FebCk1TdtAPcf8SfyBkO2OyW3fz4bMueIW_Oh9VBP5pH5jpHrhbpUpuMKnLXDG-jL_ctrj9oKr7Ody4Zy1rmp66VRdZ9Au810DoFwLOEqbkt22QfcilYuVYjkPX2tDaSLevpS0GcZ4oKdKq6CoBDbKewVTHbta2CueL_uTrZ5HGLDi97OZ0ZVcHiKuoDt5-JXM-bV88aWZ2UAaoyzA8gH_fEgZsxh7Ro-_M3nf30j_HXywj8GRaQ9b6qiL_io9OWv501QP7PPCyDlujMtbRyvzIpuRtPoZSkRsfpUWYSGYM_7P6B4bWeqvVpVUOyiu6P7CtUnNyYEz3u-kSMq55LkE5YNnp3zN2y2Jy9Y1S2B0Qt5tHXVDURy-CEMadOslTMibWgvXMAQG79KuZXtRJRM5jffucDRLnAWuzr9X8rP36Hm-Ts4-eSBxprsL_h2mzhS_oTLDINTPE8Q6-IRZz1NGTsxdWGIahH1xVdFPVoaaHFxiF80U7X7O6qRaaAwF3vJKMSyDC_oRxvzkyVxFStTFpyhDw8pKYNRvlRbUVUQuCgnO0k2UMK2GiIeWUyKErBvd1M--lCgPQbDdsZuhhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVXo8bRthuk2Dkiia2tCwpqH-AwFRjDq87lFLrDXbOFGHNwTIXJpKXs7Wqn1iSIAUxvC-reqrbmIvYO-ICQiU7kZYPcQxu10oSJx6Gc2WOH8KCPFy1GQr_RXKyON0tRhnejJtcaQMGTvS0yt0Z0qZEdistHT05EpxNgmchvLwUhQojDFkmEKAhQYLUzjd_WWHEbzGd8sCcIg8zkwq2bTjZ50T9sdMJEc6gzCq9zfZtnAJcntN41HZNU20rG-aeN_1_CtfpH5_Bpb2FC1wzPxt_Bh7gxGQ7DZTNAoB2Y7gFZrXdBRuUgiPusMG-Za3Qs3B_2qJ8WJ2CnqClzPcdGO8eBNIgtK4VkteBPISUtb4m2LUlWHKeHv0ju-h_xdluhrUWCN7erM7X2N00DVtzBwRfIm8PFpNW5XQOk5exAdOMV9GKyVl0IZTJUHd6eATWGI3u6FQC86Sf_14XeQLhGOv7OCMRdJDF9wdvw-zLUKjboMfIyXxvDU3B-CD-tUFTYqDLG2xLD66p8IYoY-cwrzRLzgp6KGTN0xOqoQoI9Zi8bM6l6vJrDD4FJn0n_PDTILlQ6Ot3h9iONfDYu-Qid7UP6MVOWcbfUHpKI2fUy4XYo7BB6QU20ZrcYV3i9Gb4T_iCTaMdgSvpoQG6-5xEbyLdg-MrkKiEdTdJirDJ5ZFR-zTv4hodOWLtW1wfuHKmziYUnSjZos0ituAodsGZGB09GxoB561DQorLSAaAOin8Tgmr9HEGb1BitdXeTBlCybOEXgAWmb8q4xpTvUi7ZRPGys2yXZDlOIYcEfnWXgnQF5r7nN4tGdoft8HrNY4Xmb1bl6LfAtvyJIEkqw1GkdOEuhn4gWR3l3aYtm8J4SjpiuTgbYWtfRXIJYSeWC-ktffwVX2vsIDXgChjCiOlbkd2PNTZ19qNl7TxS62aTSHOeG3TtnB3fdHinHekrnNeYHHfJmID-LLQjPE2n6nYlELrfeIgjcKajQ9AELLWF24wQcYvNrDj1c5-LHMQ1jvMYQL9klPEXCVr9Td5FMn3dAC2dh9JegAj1Yy_a9Bu9du8jf9-5xVUu-2v-mk7FQfpaclvfB9Y1LOl-WTUvCZroea1ziT6ex8BkxAiHrnrn4lv8jTREJWONg2kgtBj0InplHEHJ36mvLJuRjXQvd65fpU_UQIY2hGNBP0s5-vm4KJQPRHl44qXVitvBjpXsrUfnfm2G97nL7WStxjI95xjiuc2B5gD2dyzOkJSaw111y5jUHgjbdFwQmaQ9IgS8ockW3Vcfrk0HCLwKWRET58FXUn0I8O4rPQjcBYnz4PIBRZz-sYEzt52FpnABusrKLnGvwZB7ASKpTJ8KLugQSn0_s5Ae8FOl-2G8GbmOqURdll0GCpdnLVexUwnbsIL5l4stOnpN1tP_qmsJG290R78go9T3jX_USU8eFm_e4f8FoFhWlHC-cXbWHo8aNyiVsRKHzmRxxQciDA-ykynrx-Upp3Zp2kDU9Qn1KVrB_HnR3zZxLeJZ4BoWZO77wQ8MX9O4M5G23Q56rCDSlr1AhiYVEIxWn2yUf0YjyRqVNLHszmZXmpP2iyvUVp5Buh9_e5Vd8uu4spIsrg3RnWz8_bCeLtH_Z42f6ZPczICTqly-2g0LmEzUwQ9szNNoPGCrVkCcLA2DotxcPRNWtECOVOgMtwi3EERG6mNbWpunOknnvmXm7dCrsqMIfuOyiXsuaNRhkYTDOVfQNHaFcP_DESgOqc3N0kmpfMTYd-eUhvkjIyCtCjk2n2jk53if_OhEfcGKmwbbU483DO21xz5WGBFrod7nDR_dz4xDRIjgbXeQkWKElB17A1oNhibcloRsM_Zd-OqLYkOedPMqwhUtDWWbA9dPfw_1wU8kCmbrXzuzqbOsxGhl468qho4QlUVi63njPTp4qqYpfjbuNlFDo-emq8Br5D2G5BmmTI5ygKKwRib51CS-ZCBx3udlD5JUykJCgp5fBduNlqv2ihpfKXhHP2Th4ua2VyOxFOhBGdWurB1_BVquqaadBHMKAjdQbsKJskxPcgQQG3tGH0msCktOMcTcn_CPOG-UWTFH4qdr_OgWngWOmzyjrqaLCfIAuKWogdu_AV0QCbaoRqTY_kwppNnmaRlnufwuWw6bsAtJtBKRCHcamhQFAqBatrhEKLGKoD2d9eZm6UH5JOxquZssoLrf-_2Px0VcDPsElLlJu3_mYQFVyYchQ_Lizlxud-a4fZZsLZ958rIVj1ED1WERg0gr2PdzyImfGAZC5ro9ymB_QguZVZWuWvOcBZoZjEy3RzwtToLjOqvSvZWwfLdjqMCp5lsbNWMcE8kI0McGmwE03o63XrIDXg6vBGaa1uNzGUz-PY0C3vUtLcWCfabkf5ND_o4y0t6sGnEFE6I9OsleFD8OAQu4h3lZgIj0RuK4MBafRE7DIrJPVNCMRulNB6UjFeoyG3Fm3n1xUEdEj5LNA80kzc6U0pgm2Y3JIMSSWbVPwg_37UCX-R5ROSVVYrhPoMKyL4XnIQqxDYNBiyftnE94kGwtDC3ay8SZ64nC9sp1ue8gtg5-Q2DJmcP_bNSkrGjrKvufxqJkkdL5FhEMiLZpircWPulrxslSXVJLLVOSFZTUfg6WI5cKpQBL8aE10a3BRE7zFqldMan9VALnK6I40b4AV67Xxs5Jfh53-to6aNmmE9igacmYlx3Y9n1lfArFmSVo5fW_EVjRiMPWBxhAQH4amaq9zpB2CcVyjywIkh9k7DzG2V2iH3MTzll5MZUfV7BKO8xhtMP-FVZVbPEnfrj_OanStvSAzFuw1_YZ6oLaKvb0ODtSke1pw4DiQvfP9w0FxMy5k3bs7F-RMVyqkNJUzpIm3ov7F1QPaSaYIRSjTf74YXeixwWsr92yjC3HEJFoEBR2h2nrTauRU2cAufJ7h-M6wIFbwPH5UmGqRoEuv5qPO0OIbHHsiUWVOipGw6IPcIN_0tlzJ9xw67M327ktaLuH_89j509a9j8jg63xzviLVuEsJrar1kO4dRAJqI_uUdrOfbNIiXlt2PqOWT_Swo4-QHkbuqfxnVZDnBe9vyS9v63ss-SNj60rph5HBCTUZDHCJLgSEbfvCbS0ctwQDxkOmnRizweeQY1IFriU02MrfS9Wdhhm-VoUzZnVukBRfETSz2HOGFimLPGqjS9zY1cwTyC5nBO5o2DmqCqXF5qefZqF65YAVN6z30TB8X0kxcEfOujB8qFAV3-tcYid8398_TMXgonIwroX6Q-mqJBpKtqJNDcgNwTEL-Utb5fmPpPYvbVIDV-nLoM94NAqw73I-d69UVSHmmXgBS5OZWc52lMrGKdD0jG9x1qAnPNhcOpa8fuslPIev7WVAlh0P-TrYM87bp4b8pZAX7NqFknjcLMnI-ubQBBQrVAw58lRszkXCPdMjPFlBi0bQKx5QQXNrOvn93XUVrjxPAwu4LZDuY9ah2SrKVE9HRcyGYp-7ezzlOS8VSSAALGEJA7GP8c5-y25LIRig1uX8ENa_8TmyzHiXiVdC6eQp2RHJq8Mb0SfjU7HKz0dcU5uhEOiP8hGjpZTaqL82JEhWEseJsn0oLri-ovGUfvI1rF9ZEgrzJkYz5SaJswSomXs99WyTO5D3c4rjkaG4YPB8JYcbGf90byAfnpwTtAHaTzdP-vPdInAck4Wexjp8wMyFXDJcOrTXvZIYwurYRVj7TlBagq3pt4uTxGQFldEJv8Gtj8Zpc13_4OHC1ku6nWKDR2Ifu3cwp8vgRabLFWaKdx7ocp9OIH3K_gRmieEpb94CZ0yBDroo9u1wPLbMr7brVm9jtc5AkaJWV8KxZxgfQr4reVTJYBivdMFZdMuJZz5CWEzasB2ZQWq4N-b-uRu_VRhV2mzsgK-2-ywM8GFOup5bXCYEFTaOIZTBHJAtVMIuZuMK-HWNuQ0mJIPc8wTNlXGChpRwdFfRgD1b8AizVVXwEIrZXnvYhcnHbmK4B3hCeoK1M7eMnAS8cMSvflJlW45LfMk1taPSak_Sb7xFg92WA_pS88OT9FtWSNDkcleSXxUeUUnDuipfQZKBGpdwrGa61DmRPAYEpP34PObG5OwWEKf-Pd2PcspDOAWHgq0ZNxixNlSLEZkRYAvGm7rjo5ZtummAV5-HkCwpRk6aJfyLzKHMiFfS6YESX2XO92XhmiVw_7W6BzmAL0hJMKZjghq3pNqtgob-S1qFMjO_go-Iv9EkRkuTLDfGB1adDRtwjJTQsRF1o_PNqw_2icyzSByiWE9KVj6znkqHr4u2YQHJG44L_72bay9BKxJyio2Bsa2PwNRveNQx2Cy0RfZIfKZxfv4PLvYJA4QFSUX17h5UpdPad0TJldXETUtpwTGbIytTK16ez6R-brLfCA89SnurtMzbDURUWYye1Nzm-A5NcqOoq_EeUXuHiJmqKCpWYY6Soai-6QMRQFy5y8wAAAAAAAkTGiErMg</code></section>
       </details>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/README.md#start-with-one-signature">reproducible example</a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/README.md#start-with-one-signature">reproducible example</a>
         includes the original bytes and an offline Rust check. Now Alice also signs
         the same document with a separate Mac key. The public contact stays at Create.</p>
       <table>
@@ -307,12 +329,104 @@
       </table>
       <p>Both signatures still pass the mathematical check. “Historical only” means
         Bob has evidence the key once had authority. Nothing proves <em>when</em>
-        it signed. Public retirement ends both authorizations. The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/messages.md#signed-content">signature result</a>,
+        it signed. Public retirement ends both authorizations. The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#signed-content">signature result</a>,
         signer’s current permission and Bob’s confidence in the owner are separate.</p>
     </section>
 
     <section>
-      <h2 id="claims">7. What a GitHub claim proves</h2>
+      <h2 id="delivery">7. Can Bob refuse a file before it arrives?</h2>
+      <p>Someone offers Bob a 40 GiB file. He has 2 GiB free. He should be able
+        to say no without receiving any of the file or setting aside space for it.
+        Even a genuine signature from Alice cannot make that space available.</p>
+
+      <h3 id="who-sends">Who wrote it? Who is sending it?</h3>
+      <p>Alice signs a contract. Bob recognizes the owner key he compared
+        with her. Anyone holding a copy could offer it again. Bob needs
+        a separate way to decide who may upload to his inbox right now.</p>
+      <p>When Bob wants network delivery, he gives an approved sender a private
+        route to one destination. The sender creates a fresh signing key just for
+        that route. Bob or his chosen relay records the public key and the limits.
+        The route never appears in Alice’s public history. Signing a local file
+        and handing it over on a drive need none of this.</p>
+
+      <h3 id="ready">Ask, then wait for permission</h3>
+      <ol>
+        <li><strong>Bob offers a limit.</strong> On a protected connection he sends
+          an approved uploader a single-use ticket, a deadline and the maximum
+          byte count. Unknown senders get no ticket.</li>
+        <li><strong>The uploader signs the request.</strong> It covers the route,
+          ticket, expiry, kind of object, exact size and a digest of all its bytes.
+          For a signed document sent directly to Bob, the author’s header travels
+          with it. The uploader waits.</li>
+        <li><strong>Bob decides.</strong> Cheap size, ticket and rate checks come
+          first. He verifies the permitted key, checks the author when available
+          and reserves capacity. Only then does he send <code>Ready</code> for
+          that exact request on that same connection.</li>
+        <li><strong>Bob checks the result.</strong> He stops at the promised
+          length, checks the end of the stream, verifies the digest and checks
+          permission again. A missing byte, extra byte or withdrawn grant can
+          stop the operation. Nothing partial is published.</li>
+      </ol>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/delivery.md#exchange">D2 exchange</a> adds a round
+        trip and an upload signature. A small live chat message can use a
+        preapproved, bounded slot. Files and queued uploads always need a decision.</p>
+
+      <table>
+        <caption>Before the first byte of the original document</caption>
+        <thead><tr><th scope="col">What crosses the connection</th><th scope="col">Bytes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Bob’s challenge</th><td><code id="p2-challenge-size">82</code></td></tr>
+          <tr><th scope="row">Signed upload request</th><td><code id="p2-request-size">3,439</code></td></tr>
+          <tr><th scope="row">Author’s header, direct document only</th><td><code id="p2-document-header">5,512</code></td></tr>
+          <tr><th scope="row">Bob’s Ready</th><td><code id="p2-ready-size">82</code></td></tr>
+        </tbody>
+      </table>
+      <p>For “Hello, Keys!” the uploader sends <code id="p2-preflight-size">8,951</code>
+        bytes before Ready and 13 afterwards. The signed object length is
+        <code id="p2-attached-size">5,525</code> bytes. It includes the author’s header
+        once. The delivery exchange stays outside the saved document.</p>
+
+      <h3 id="limits">What stops a flood of requests?</h3>
+      <p>If two senders each ask for 40 MiB and only 64 MiB is available, at
+        most one gets permission. Checking free space and reserving it must
+        happen together. A sender who stalls loses the reservation. The attempt
+        still counts against its budget.</p>
+      <p>Limit connections and work before checking signatures. Cap the number of
+        tickets, bytes, jobs, retries and outgoing copies for each sender, each
+        destination and the service as a whole. Keep room for withdrawals and
+        recovery. Reject early data at the first proxy that could buffer it.
+        An <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.1.1">HTTP
+        client can send without waiting</a>.</p>
+      <p><a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-16.11">MLS
+        leaves denial of service to applications</a>. These
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/delivery.md#resource-limits">resource limits</a> bound
+        work and storage. An overloaded internet link can still need filtering
+        upstream. A relay can still drop data or observe timing, sizes and
+        repeated transfers.</p>
+
+      <details id="delivery-bytes">
+        <summary>Check a real upload request for 29 encrypted bytes</summary>
+        <p>These public test values use unpadded Base64url. The
+          <a href="#attachment">chat example</a> wraps 13 bytes with a 16-byte
+          tag. The uploader signs the resulting 29-byte object’s size and digest.
+          The relay never needs the file key, private grants or chat roster.
+          The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/README.md#delivery-before-data">worked
+          example</a> uses a 4,096-byte allowance and a two-minute test lifetime.</p>
+        <p><strong>Route public key</strong></p>
+        <section aria-label="Upload public key" tabindex="0"><code id="p2-route-key">lBHNYBgRSetxKxLOoDr1luKcmhx91HRiXdc7QaFTULm5FKjgxejN3ljHHzsLVsn5OeEJDM5-rVWsXPYGD5-GEs48z3H5UOgy-a3N6JUVFH5aceozBI07KLGWzOP89d_B62YnNQk6SUw_SMKcoFqSbb5Ctyk5DrlYv6wH35gI6Ll_q-515e1UXlrGPQunwsxyk7E165KxjQZwLUJMUf9prPbg7PVY0mCOD_UBfHcYVf0Jg6wMfhCQePcT1F5xLnmegj5GcEVLuR7RP6depFZbpzXqzxO8WyXKFAn1rsJpngfTdbGcsu4C52hXdiv6pg2CVTmX-IzZ_6_m8323fR9LsxsvpJ8La3bO45_P8IVuTnA21kyA1NE0P67JsAGuXL0NJl5jWWRXSyBcMbucF8UhEp9ViA_BS3Gm3lcC1KuVxQHgGAVeKdwUQWHRvY8SF377qVtxVPxkaH3h563C7plJZJmtAnvC3QiBG467xEbxKJ5zf36jDU_L51mapglEqhFycra30zQPMpSwjGk6nO54kbPP96Q4JFxyEWUjN5fq2WQSljODkdtbOGXz2vK9grOrEwFGs071tyLD4Qm-JWdnfIpw8WKIaXjAq6YSL75tgWaFksmtvjjUa8-ssXu-Shok5Cbl7BzeG9xLxJU32tmtkW30WoE-0idsFfyBMad4UPYPEU7c5GiYq0qtndMEUW6ZiOabtZnW9uu2xrym8xQxBjcltTpnIEs8sumsqG0-A2d80Iwaf8rcdTPlsjiqSwDZbHCGnzK5USl5jmJ7RuRld1TqUSYdrBe7rXq7LjLncJFR6NDowswVh-dKbKRG1--i-ueC1FQqqveKtqXyMFBon39V_GJN7VT4kI4_mfgvjIEhIe2Ti1cF-ZW8VTZ2VB7MeA8I25oNemmhJIHlDhZJSBtMsdJa328qLmktXXQLpmGzzyYBIqIYx9-x1Swx7NJHm3IO9kq869yst_2GKvGXjDnCrhEuzsIxMYZYObGjGhQB3fyZDzC4wgYfd6Y8i6mjIf2-ZzPqFhzuuT3S18VQauo4WIEBOE2tPAbmOSV7gGza6OHnAHt0E59A0L4GmFxoP77HcB3N9SebKYNmPxuYB9OTSp2KH8YoWhpvfazP_xEQM07t1bGHOSXZf-WPx5KvYTKGwUa0YLGvoKU8W2jsikz3mXg25azzTs51Io9wPxfJH98TfmzNphYe7yCWDf7OTAegXzcKFBDqnnY2EeETuNl4pEFdJyYGAlJmYOVjd_MJK5N3tTM-5wG2CMomh7gW9XTNNQwEEL-TR2csRwU3cZqEPtDEaZTuYSE2WFvLb_-PEpq6XifDGs9-xZsdUkgQwO2k0cTfJVI9Nep2CEEtzecP5kg2H31MqSU5A0zp-27uJhlJWDzYnmayzT4Vm_bllTwH09xuJzJXWdRu2ttSrbzJ5A_MEPS-_5hPLEQI-BcWKizHHgd4sc1_h0T3cfkDVIpRrhzDxki7F231Syaw0zJXmSI3Z-xz6Erp-WkBqvDBoWSkMO7KX8ej1752bECJa2tAwSAMq315VidkMqZ4zoEPyI-kCkXVAPetX9IcMYFOv1KEuuDzAU229uyOCfIVug8SXkTAZrM_EORy3UEyNEZy6g4ZNu3YrZuylPx-gI6fJ5cn-SC3Ay7p065Y2W-2dC3CCHdlC3bhFoq_b7fVbwEvgHQANtl2It13dTwUlpQ9-7venJViDJCVfw6DHXGW1oDNzzR7YAWBaN9wuoDObqSiXkhOIOVlPdGBrXO-I8Mji9EA0TDOI-5r1J1lMozNQAzpItfMCu9XRXPcOxJyeObSntX0BOA5hzazwSqGDVwepW54cHHUC-P_RMIiEorDCkIS0v51CvOHcEb5b1IAxZaWi-1h812d7_0jAe_F9ypssdyZ_H45rPg6gztdBrqUy8AUEtYtFY3NNuYjpEIH7snAt8AJjHZ_SOOViwREcjPoi5SV493meZpiTM3Xp7GftsP57xQn2_aEeGvhBGsN24IdyYdV9s0SlYvA5WmSvui2QkL_cHVs1vChYkaLgzhLX_ztGxawwo3T2zBI2FE2fhxkgfo0T9Q-rYt1E29qvegiHTM9IQ4oGAsikaVhlc39W1wYa-sQFORjFRae-VywzqqO72iul0e5d8rxq43QP01JM_ug4y5bus9yGUg8IBLVUqU_na9dkjUCwfunPAzOSy8Nxqdtf-S_krc2cat5Uv08hIzAGyD2Ac3YwfnH--AXBBjhCmPQmrFwYrYAAESHHyRTXDxkmUw-CnpeJXMV1GfVZKM-lVK4jxWX-RQ_qJ6s9wYbrUV8jJgpElUexP6zfD5OK9WERpAF_Fwt6HiObftKcmBy-dz6JTU2Rs_C3iVDRRwLTbycaw6CdiMe_2kLTVi7M_it1pv6L6mwZLczr67h5X_LLncw5RvXGOOJd4jJaBTj4hl4qXSCO9-SBNURPE-FAmAZGM21sZXrh99c_rlauOKNNHGZi_B0iy0sJYkFGL9T0T4lSsKMmpndO3wIyktZhF0873z_XczmCtZvvb6RA-zkB2Zua3WSX3VC-0VfL8y_O7cZ0uR-JJJPgBvtddU2V4R_ap2cCdj0veyKMjs</code></section>
+        <p><strong>Challenge</strong></p>
+        <p><code id="p2-challenge">AgNcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXF1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dAAAAAGtJ0ngAAAAAAAAQAA</code></p>
+        <p><strong>Signed request</strong></p>
+        <section aria-label="Signed upload request" tabindex="0"><code id="p2-request">AgNcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXF1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dAAAAAGtJ0ngAAAAAAAAAHUOP63Waq0I7CbH9HcbDL2DcO86lHoi_RexmE7PVZ7XQUA1bblpHsQo0mmzl78yOVxUaB0hAPwB5QGCCotk4n8MCu876RJR93s8-83nOTcpHVV9z3uPK7EIuOh3qpv8oStXO-Lbb6qU270IuwWopWlAjugiVnSU3In8qotJOqArPhHzrAViP5HC-_4ioBSe0Of4PhKlW9zkUyLmHzSBEUiKOm33IhnNYeToVRLUgIRNIpV__gjr7hfD4UVKDvaSrfbru9P6-8IlU62nrcNFOPEEmJTYkjbAgYtgbyQ8HSZy_vlkTuq0zqmxYG_70kSsH47dQr3a0mdZvJzdp4-4lxTJHyAhuqQ4nff5yyThB5a86X5UvVL6ivXBGp-J5-liL_fRTlARz8tmkJQaJ0xSe1KszMwPqFmMlmbcC3dofokq4nOGN4NjSeTSZddmkJCObpP_VIFHs6mrSS-B4LdD7Ls5GIGjtv_Q4dtyd-V4B0fc1d1FroiqY-XaLQ8rZdvM3Xith6Md9vWFyRGBHPpYY--TRvoTErEnv2gh1Kt8wlXaVF1P2vCGgOJcpfgPaSKMNrhAcw98EzJakJT_q_3NHmWbhoxitU5o813dds-8aAd_ImgnEu16AEPFIZe0YytpGzElSl94KnbrgD3krAmUQxIAlO984ShhqTwl_ZObs10xvLVyutJvAgvz2E4I_XVlTfiEm9OCz4oNOvVc0VxW2mHY9M3d1RAVHPss3fyEKY2j2jczTdmFnagu_IzunZLhU6hSRHy0OvVtNyX1vEKBrv0Cko9zsaPFIfsKobWBHmsohJwN354gxXat1hLO6tWp1dgNrbXF8caaZcBICirxGR5xR2O2RTs10SUIpsG3aFjlN5BYc-CoiHFUhOvs3531aaFWZKr8AMHPmK1NlucMKBlJ-gCAM9M3L8hkb50TwTtuA7JrgyHz4VKbw6H-6Q9jeM-YivQWfHNfiA5BNLwwjsibe-Q_ZX8ZPgprt8eadRouN_EtLVmIhqw6QfbYjIHd00MQrX_X7B7bnEICoAfYMTbksiywUTAMoAiG0ghTrSmBLF7dJ_ZbNonWmyIlMOxVRVBEqhm6Hb-G6PNOKRDVx0_gTxiaDwRIArYHJcmddAev0Sk4QSEvcAFCzveUEbTPni6bpx1LgotXSMLWElSlPo1-YosTDVMMLNhN90muSaptpQPj0MMroFFgS_aPBEiQkNGIeReM2VS2RkX5dJMeB09J7F6CQFcyYE8pQznjRf1w8_an2UIWqAjtzHqXkh68-bXGQ_2QFiMMWYNX2RZyv7WoWMk5xA14m-87VeWyspNww9UsSjVLHPfsSo_JFlEguWsPp-9TLJVrlzer25TYWwXQz7va9fDRYqi-FsNI3EOKwsZFV-5jmtafNtR6ioVG-0yRkITg3u_UZi1C8teWG3V2jPfCzumT_FaCVOC_bWLoOxBohgLAzS90D-9mKKTAfNAvAzJMq6LIpfU7F7rO52y2rFbDUgcErK2t0ezQLhUrnkSrCxcCRoJ48NaECsBcTGoDVywAPwriIyHL-pck-DpmdcGpazbHOZMUwbyp-uCl7qmQ6OQ_TFh0q1gYoKaFb-ETdiavSXYu6TnB3kqPyIuE8nP0_TTTtT2dsCJBwE19Bd5z71xec-kQKrXgTsehqbZWnP1xImPBSKHdS-Fs5U31nSmmSeoyCmqrx1PE8jF9Hm-ur-ULG5NKTfdNmvcJ8L15Hok1LPkKvGR4YtPuQTvapKmA84j3I3YP8XpkMQeLz4vm2oLfd_5Bku8Y5XE_Z208jGxGPzqFnK0TcqcObjO5YsH9gxCGULNbiZc-B2rrhainVXcQ_L4yTnKaPgfXzAL3GekGcV6eiZ-DiVnrjUx6Mfc9BblIqknV2_vNMpM4vji-g8wexiayDV7OBRhO2XSJ7zHFsZQwe-T1mpDzTy8HQikHCJRj5OVG15WlXN_F_fPDZWHRINv-91PzplJLzvS6n8p2RQGDiUlnpwvubYFEtyqG1N9gvv-HD_XUrBdaE7N7gpiGuD4E5wiiKHk--CVlrXDGwj-5YZYVwT8AJsfUBC-i_LfcQXD4HRehtoYz3DympnIn3PueNCKUlg24Km3VP3WT0aKs9DeHQy6UOnk6My2YT02dw-Wl2QJXHSeQViokxTwEa5yNo9pRpsnzjZjVR04-PrgYnHYgQxiNZ1U5T1vkr2RVLIb0IaoVkpsRfhe4HjeeIRc5KV2oRiUCUA3mIIr4wLFdU2wp6NF7XCljIQPkV9K9R6kctXVL3e-TSdMs0kVHfPGuaJDoWE7pabMup5f8Oc9F6bcEE0EmWT5P74H_dQly5G_5IlgXOEI9WQLj-TlmIdh0F5S4-ZbaT76ObvW-I6JuuLBwqkXFQN_P4WNBN2obzjuJz5y4UVniG9UBG-UE7GUMy2C_0hqrw6AaLiaxYN0hhyPsuiSwBlBhZ5BZ8mgmksziUYG9OviGdeNEGPAmCqSubeZKy5ECXyQAikVvLdhgafdBsi0q_HpIsnySSxS3Yp3BCDKDtYF79YPnYbCufP-QdOm77sK68LQqlRttj1mP8df993sQGyp0zZFow7mbLMxtCcfJGsGfHkOXGSPeLQvlJa5hoBvcXcHzeDr6Gv1_2wiy7cY5Z8ahOjFZnWNvQMEv_0C6sb9WkvMSLNhUm0ro3iFdSIKF8syJp73Sn0vY7pFPebGKD3g3nbCX_-a4ec0t0PVvowCDQIE5KQAuAlAl5sfy9TUoEHobY1QQQBfB6pVa0kry8HSuqUaCTu3aTMNFLV1W3u1MXu7urJzDcD8Bdu2iPrjgxyCTECHoHClwqP4mMcfWx7UG-86b9nxP45ZW7Y-cRd2yG0D-DJ-lk2vA96AmjeJymZO1RU26Lr56nK-A8DxKDtGux7pJR_ACkFDNPOQllasJEH46ub-XIgnKoWUHNhP1RSrbPO2dOBlFfmiwDrdHYOKeL_it7WTzErgKki3klioMKDY22s2Yxi-oNEUf8CnlFDBn8WVA-L2BKdI5XRfE_fUXUvdiOGYdBbZsj_O7KACjRq7cKaUsuTdZc3AVw1DrahvFQJZb-LWkHcXcFrTlACk8hhPUGXM-tpeiOUDdzHTA48zMST6DiNUlKrPPk5gMLUxeegJ5ea2JGLX3wg9IwVM21U6AQ_DU-nO7K0LSY1UVZm_rd8AqQFPHk3GhHxQix1GNUQ6zKyFTU77HvQ3wmUAR-IyEVkS4Gfo1nMMcgsW2DdoIOAv_n7aOu-Df0Mtj1lsIHdm0cW1Dw4tF6jSxc2bFEwN37zC7-gEnigwfpskCu8MP7p1kM3dbzFl4nYsqqTlWsb7Kk83CGQiD5h8PLPD0Bm0uqYMDUPD6yeUfHNVW89FfeMQgsG00_Wm4W6sUWxj9EnN3l0Tp26Uu8tAgMjl5Jg6HAj66kRjgMfvWUaLxdmyUcv_xZRI5vvOK1vc0c1Y9gWdJBnTctAIiyJGaXZv66siyiuh2josLe_woRL4SLWDH9iNvn0x4zuAqrK9RXL89AFa60ZT9ZMmHOw-BIWQfolNeXYL5TnrIsrB856Fz6fCM3cmU2BkGBVsnyyep-YZUvl7qFqB0Dj6Ga5QHdte0n-qqyhYWqCDoqeecBLqta_hwZzoy2svLu9QEWzw8P3WSqwC-M58QzOMD8-DnJ32OKrNTXvCItcSkIrnDNxhEa9DzRX1BW0DMPXoSbtnxHBdv-o6mqHm2bAulzJDDfJe-sZkAVGjmE5-HjgJI6gved3FYcVZ21izZLErp7xeg23lIyQvNc7oA3d3KCW1dQQ2fpODGBva2YxvGqD0aqz6rxaxCjPu7vCLcFDQAV1JWq2zF5E62WokYU93AWOtiWi0SzRdVg19wdWbEWn4X-hDcATqwo7v7u0eAKAioQ96guajPzglYG_4EiUWbnguv45cwepAVG4kAuNjnSbjh5jIJ8xREn8XiYPx5QtcQlm9dDTlEWbV7mjERP-I89L1XZFDk57EFf4mewhokJUzzb6ZcaLPJc2iuR2ucCF1OK_fvu_WfeJG0C-gMkq4ej-VcD5-ecIp978LCzcumIpprflojAYsB34FgLvHLNA241YFLcdSr8amJNw5LBqucVKNS5Sjdt3d9R6DblW9tmbj23hz1-KFcShphVLjazjT9-GZ9xF6zoxYvnp4r1AiKDH-UOmahabVKCwxEF1ijW_Hkp8x62NI6NqAcrfgjBLsuXu4PYuzJFkh7pdtlbKxDNAt3At7IWMtqTOoSRVHhashN0v475uD5hf73-NGykwB0VBLhe-2MLqFsKymFvMFv_bmOmyfZrMpQcaarPHD7Pg-4d94Cki2BBtf5R-opU_nnK4hGMf9luw1-twSa_0uh6XwJuhvL0Z7_oPwkHfy7eecib3coscqGnYZW3_ywxht4EDBowYdfh-xo3S46SlbzB2B1haHqVnM3U1gAAAAAAAAAAAAAAAAAAAAAAAAMHCxMcJQ</code></section>
+        <p><strong>Ready on the protected connection</strong></p>
+        <p><code id="p2-ready">AgFdXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXZBHGTigxvtMmC3_8YgREsUwoEGWCpZNO8JXIfLCrgv9lHPqB3_dxaCBEUy7Npr0Zw</code></p>
+        <p><strong>Encrypted file bytes</strong></p>
+        <p><code id="p2-blob">thWZCqq0jDSdQ6lob1iv8HQjr8iiE8IHciGN0NE</code></p>
+      </details>
+    </section>
+
+    <section>
+      <h2 id="claims">8. What a GitHub claim proves</h2>
       <p>Suppose Bob finds a GitHub account named Alice. He wants to know whether its owner
         has associated it with the key he already knows. Alice can do this with her original
         signing key. She needs no device grant, special registry or keys.pub account.</p>
@@ -347,7 +461,7 @@
       leaving room for a line ending. Small posts keep the original filename.</p>
       <p>A two-part post replaces the placeholder with
       <code>keys-pub-01-of-02.txt</code> and <code>keys-pub-02-of-02.txt</code> in
-      <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/claims.md#one-gist-one-proof">one Gist revision</a>. Bob checks the
+      <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/claims.md#one-gist-one-proof">one Gist revision</a>. Bob checks the
       complete set, up to <code id="p2-max-parts">5</code> files, in numerical order. A missing, duplicate
       or truncated part stops the check. The assembled proof works offline.</p>
       <p>The largest permitted binary contact is <code id="p2-max-contact">3,550,065</code> bytes.
@@ -359,7 +473,7 @@
         sees it, a surviving copy of the Gist cannot revive the claim. Deleting a post
         by itself leaves the signed history unchanged. Someone with only an old copy
         can miss a withdrawal indefinitely.</p>
-      <p>The same <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/claims.md">claim rules</a> cover a public personal
+      <p>The same <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/claims.md">claim rules</a> cover a public personal
         <a href="https://docs.gitlab.com/api/snippets/">GitLab snippet</a> and
         <code>/keys-pub-claim.txt</code> on an exact HTTPS host. A new kind of site
         needs precise rules for what counts as control. Imported text never tells a
@@ -367,7 +481,7 @@
     </section>
 
     <section>
-      <h2 id="introductions">8. How Alice introduces Carol to Bob</h2>
+      <h2 id="introductions">9. How Alice introduces Carol to Bob</h2>
       <p>Bob trusts Alice to check the contributors to a software project called Orchard.
         They have already compared keys. Alice meets Carol, compares Carol’s key and
         current history with her, and asks permission to introduce her to Bob.</p>
@@ -396,14 +510,14 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       <p>The same history reader tracks which claims and introductions are active
       or withdrawn. It checks the kind of statement before using an opening.
       A GitHub proof can never stand in for Alice’s personal introduction.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/introductions.md">private opening</a> keeps names and project
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/introductions.md">private opening</a> keeps names and project
         labels out of the sigchain. The operation and its withdrawal remain visible.
         Anyone who receives the opening can forward it. That is why the proposed
         workflow asks for consent before disclosure.</p>
     </section>
 
     <section>
-      <h2 id="devices">9. A Mac and a phone, still one identity</h2>
+      <h2 id="devices">10. A Mac and a phone, still one identity</h2>
       <p>Alice wants to use two computers without giving either of them the power
         to appoint a third. She puts the owner key and the current writer record
         somewhere she can still reach if she loses the Mac. She tests that arrangement
@@ -419,7 +533,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
           those rights. This private certificate is the <em>grant</em>. Its fingerprint
           identifies exactly what Alice approved.</li>
       </ol>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#enroll-one-device">pairing proof</a> shows the Mac can use
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#enroll-one-device">pairing proof</a> shows the Mac can use
         the key. It stays between the Mac and the writer. The grant can travel to
         someone who needs to verify a document or admit the Mac to a conversation.</p>
       <h3 id="privacy">Who learns about the phone?</h3>
@@ -430,9 +544,14 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
           <tr><th scope="row">Anyone reading a public claim</th><td>Nothing about the phone, the number of devices or the fact that anything changed.</td></tr>
           <tr><th scope="row">Bob checking a Mac signature</th><td>He needs the Mac grant. He can verify it without the phone grant.</td></tr>
           <tr><th scope="row">Members of a chat the phone joins</th><td>They see the phone’s authorized endpoint in that conversation. They can recognize it in another shared group.</td></tr>
+          <tr><th scope="row">An upload relay</th><td>It sees a route public key, object size, digest and timing. It needs no device grant or roster.</td></tr>
           <tr><th scope="row">Alice’s offline writer</th><td>It keeps all the grants and withdrawals. Only it can check the limits of eight active devices and eight active Archive keys.</td></tr>
         </tbody>
       </table>
+      <p>When Alice loses the Mac, she also closes its
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/delivery.md#one-private-route">upload routes</a>.
+        A service cannot learn about her private withdrawal by checking her
+        public contact. Losing an upload key alone gives no right to sign as Alice.</p>
       <p>Giving a certificate privately limits initial disclosure. Recipients can
         copy it. Publishing a document signed by the Mac key can link that signer to
         Alice. Device names stay local. A relay can still observe traffic patterns.</p>
@@ -452,7 +571,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         withdraws the old grant immediately.</p>
       <h3 id="permissions">Three private statements</h3>
       <p>Alice can authorize a device, authorize a durable file key or withdraw
-        either one. The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#private-permissions">signed bytes</a> begin
+        either one. The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#private-permissions">signed bytes</a> begin
         with her ID and the format. Bob checks her signature before reading the
         kind or its fields. There is no sequence, predecessor or second chain.</p>
       <table>
@@ -464,7 +583,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
           <tr><th scope="row">Withdraw</th><td>One exact grant fingerprint</td><td><code id="p2-withdraw-size">3,407</code></td></tr>
         </tbody>
       </table>
-      <p>On first personal use Bob <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#sharing-and-checking-permissions">compares the exact permission</a>
+      <p>On first personal use Bob <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#sharing-and-checking-permissions">compares the exact permission</a>
         and its status with Alice independently. A new certificate needs a new decision.
         The owner can withdraw a grant without seeing the device again. If Bob gets
         the withdrawal first, he keeps it. A grant arriving later can never reopen it.</p>
@@ -480,7 +599,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         <p>Archive permission linked to this Mac</p>
         <section aria-label="Archive permission linked to this Mac" tabindex="0"><code id="p2-linked">U0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVKAgICQcSfK40G1JkSJn_XsMrF2zbbDlNm_lKyUnP6sv-yE8X0jHW8g1DG1i8qquh06I_SMzk0RqdsLAG0TaVpbYRSspq3uReHdlNmvBoVsUl5JCeET_aHU_lXGHwQLQlAxJi2czKn-cu4L9O-yZFOBalVA1Ni3HRiBxwZ4iWslsEvo0ouhuCoSgxjPgRLPZOWlwWDOlOkJXt_TBUVzqqK-et_U8p8tAKkq6EcnTIG-CCcQ2vD6gSHxFanniQPxPWCnkl3gXqsnemgz2zCgTG-ksKm7GcryhqLN1gJL4uHoRVlwDEugpOfj9GAJKcbuYqIXGq5kpnNQ6YgjSGYpFvNvsWQFXN1wWpFYye71EARtjXNH2eCdzR6padltyCKyqQxbqUj9ZoGcVlOVhIWVPNYHoggcjlpMtouLqAr9UieVGxFK3xvYOikxhEvbMx-OnpEdIqhMIgHoIwV14ouGaJ1CpFrjEaESyV8JmOoiVs9-MQJYOa5EmI8ipLJ-0NdIObNqftFblXB3ZCl9kpawsYSUEYXV1GqdClx8XKDKMNT9Kegj_Frj5eK5BckSUxDZHFQXiwXupWK3nsq-_nMJmVRiUl1X9W7ixWsm4C3j6YVqRjEqZVJw3xq0AF8UcOWPjQIsRhI3dSv6WtnzWbHboF9TBUN5SpyBQW5pLCQCCQ8D7Be8AS5wsIj-SMNxXsd09GHNFeEK0fFm5prOde2F4e0KlAMn1cRTsc3v3xFMDuKP6eLPGSc-9Fmxgw33qieLfcc5MYF_kWryvOmBPVI7lAw_fSa1BKblFFqIqi3KBEr_SCeWltWXiCo3Ol3SKeQY3kL7JO8iRA8MkGbutwf_GeeSBOaDIhWPxcNFlcp49cQNlxATfyH18Me_SR4WpJl5VxKYkMV20AFAZgYoefANnpw-9FgmOJ6ZAsPPdlRXYK-BjdQb_FxxqMe30U7QKYWL-t8NUNQa8EQXOGW5GCX23SbSFgI3MO0IhRwrCGIC8I8fvSzFfQN9AgC9zJJV7RQAywxBPhxJQWQpMmilofHDgK0Y1B4Grx8KyVsVLvJbrILiRh3w6Zz9nwYGXoOPWVxltVnPvsZ6_mz5JaRYSg0y2YtKCiTixrBpFiBueUceGwaMhgUqMOWQht_MTzC5ER-boeXHhZg2UqtXxOya_SfpJmCKxlZ9IqojfpRAfRj1bvIyiG50IV_0uQtXBx6kZJ2WjAT7vVMqeQ_qZq_2AU-kFllC5ZNauqMJsE63AptkSCPLeoNpNV6Oopr6RVqQGUFjPll2hBYawlFwwllv4pDaqoRWrFwBxwwgPXHI8ENBZY6FiYiQ4aC_uG2GcKxDCB619OKsep-2gkk2atrRDOGr3sH_ia4_GkReJZmvBRhmjgeunlm4LSrDlKAg4BvRkVvl-WSdtWmEZt2axhH06GtPEAizQYWu8NI1OBy99aCcmF7A7ybJfVp0LEdq4xafuEe5sdh7mhGJTIsbNyBXuHArNKajhyCbPifJZRFkzNmQ6Rkg9ysqeG66aGW9pKsBTLNkRE9XZdJY6Ukv3CMROGY3SEt_PaSE6QuMua3yGAUjtOMUQArg7DEuXm1KnU78sM4HAJ2I7ioJR5g9VUktWuVmhTYRjcIahVWdxfb2nr_n9YdCViayMCICPeGnmMxpWid7GF9fOK41edsMH1rFeHjywfJxRpPQhMzADMl-1sfZsw2vezJ5vtasLdcPHK36n7s9OHksRWrvj1RLeEV0XIo95UmSo_ppInzz5kT5qaI-rnCgh7dBGhewxILmHN-Phk0dw4fdMAHFpVk6-U8htLHT2ZA-jk8P1ECYDqWspoTT_ZU_ciHY0KkH27nzWW2BoHq5tFOkXzOotIufG67nqKfNYbrVrMkEK6iT1II8OAwpU8zgzo6lrCuUgyWxtfiZadY13z73lOigx9flOPGbVVthRfXXNE4y8maTVMD51PWgvhwFgrx21csCC4uMLPwCaRS2KdkhbM_q118onB594xD9V_e8vQkLDqq6bNn1IKPiwuCaNgW-veK1CGSF0Yi6-F5ogoq5ZdZniFBUnaDFdSrTUpDsvl6Al36Vt2Q9gX4qxqvofaK3xFbPNp23UROkMzoeqYOyPJX8_IHC7j_rnDD5l4RfjI3zzLrMnU6EWRm4kAYIYCmarjKncYYtDbnAFTEDA3ON1Pk9VTNr-lcnK2nGIbFlnQRPaCVhGpa4OsjQL1JcGsutNziVLJvRC9Fy_z59KRh9hPjQFEqjq_fEHKMI3W3m3OUIah4gPljG6r1X_av05WKhdbZTKV5NxA46W-sEM2XQ1XOxBz6vFyHn_MN6nx8D1KFO7UxmUsDxxZ-1FmfoqEmt0r1pTg-yYW-c_Bjf3sV9T7b8Xf5D6C3h7kZs99PIhBaod844Cu_EbhaxKnqLwO1YpLGTy2jIOR3a8RLrsoBUaNmY2m9xDM2YFYYrngh8swuEEUqqqSToot4TBIzxhtPko4YgQc3GxmdWSEy57M41_2uxkyKqehWx-P-o4MOuN_9H05rzKUFvoLJ_pM6rxoDOaaDS4HztAowS-kN9w-clkmdIbiF7hRK3ZltB-ciPO27y00fVG8Qjp_JMOmVGPNKAH6lbupvq-jmpeFPBXE0MUgKoZqx-cBEIQ6ZoMaSOMW3VpLtgiQOwMyY1AdW_z6ku6-3Zqv3r0lPGUFE7FpIk7dQcTqiKsnD8hOD4RVPJp7UcDAf37o--XdUfgZpGkH2IgbA0puagQJl-ZFJ-MiNFk7M_F2C4bvqN2Ji0HPKf_yCDXEKOmVx-A5vnBzKtsk_P1S4Sks5CBug9-ZqvyXhpxOnfMilKgcyTRFpsKa4QY_75tcHCSQStTnD3PIyMrGP5OhEAI2SIbyi2jdMp_hW3Zq_g9z56tia6LjqyJUGC8uymSlFUUg0c8heoZYR974yPXpI0tn1drBXI3qadwz4tOk5nztWbow9XBI5X5KIpB-IBMZwR_x_t6-vfDAlzlgsjcQldOzOq1GSU667__qXPQWybXgk0c6Qu0-sfhyHktxA5qGsBagit-mKeLCR0kzRwWERgPeJ7JTltkSEiePqR32D7SAKnT19Iq5WFoUXfN6TAFs3QTiclfukNC6iqct7tn-rExNhwJOwJDHQM5IgDZqw6CbCcjejUekCteI9N6pkOG8eNLNQ1_FDZ-111nwakh5uAxsYQUpq5Y5HQXsmH5dpD4f8mIuYPcWoF7XhNqP6QyXDgro7KrvTMXX68Usn5ELq_2g2Rur0VcEoLlJ7Rv31-TKPZj9ImfGekavfBaRQ-daX-EXPD347u7TOdZPAr7uwuFiI30dbo_3A2WxQeImARZk_Yap-5h12FqX6bV_F06lysyveCK9SiKn7erlU-qjvhAdK0opieQI1y7ywokYnBg2izI-5toN_DhvjIhbkvJZeDtcX-d2RYMmm91h6nUSPiM3Aln_9frJLEvJbswa81MLCRQqr7vZm0oGbqqojgj1wUz4rwhBH3gOh0bYP5BEGKPf70AL3hA1oSpWdm7r3p349h_AXyt--FlLQcAp3hAmIYJFOfMstIJ43GzytSaOHjoMOj5OzZS0iMhZbTyiRtc4p4GHZGENw5GCoNYL4y_7jFwd196MGNC-nRM1BAyArLlDVfMqQfTrbtozZqHa70AXz6Jws8_7QV-rxJMPDh4ruWJ3qvghtj176bGdFsZYfUijMfbd6oCr0T16zAqDkVErLVtz9wYYdNYg_rg-Sf-wWVqkxSAm-I5K3gfD5kbegJW2XQx3OUYrenwSWPSmE12dsWzBWxbErWB3Omf7p-TkVGDsZtcJydHdXiuT7bAgBfvTH65_l8OMm1ZNM4ljtRRKrIRKHeVpJbAWVXhHu_CHq08_KqvfNAsJX6o7L_u4Ec9UIhbmLJ8fDz82IY2xDzT1xRAl7y_uD7H0lP-dr77di7fUyVMoRwtGEly1JAfBaMGWXSbL6G7jtbRf-XlyE4ElCH9QQSbuObHC92JpGqHNeFAlu3nKWEk0bY4imXGImiugQpKJf_J3hAKH6MOzprtQloiztlfUczLFevseOS9V5VNPLP3phwaXgFhLDft2IqOxShfBkcew8cJwEHMutBKEljCCJvf7TxVrCAn_7dFMUKZtXdki-EUOeeni6O1rwf8FeS1Grh48LlXeJ9pCVSc2IKPWT2aCNysbqCshYj2HP16pf0GwCfwJBFB8RvXA8oRL5Q_yIbGAqUZlvV4joxs7ux-xK04qNFqCqy9RQ6TtFjzDVLiUHfhrGX-WOW8pwyVKoaz7XHI0Dz2oiGsVSpu87hkWYUs8hEHZ6X_1ww0y8V18BkPbGp-hqirAVYazAk_otXUjRz5mK1zSkSvkARjSj3rYeeNh6X9oR15cTu-IEdKyd9mH9yXl-9uhMXK3igJuGNSvNBjy4GIGYxnZr5VWgKcfAGKhG7FRMv5WVzxTtd48BQ9crZm5_BbVxELng4Tr66QEhVDxRr3H2Dcnbv6XqMe45P446qqtXVgmKp92wcBI--ivCAgb7jcZ5xYw8LgX--NgQlic81Wa5GJlUseFUs-bKrFw5CMxC4etfdkOkDTumzTtJIMVKpX8ynMltuITcjbcegoGC7WIz-VqEfllRyrPxs8vzfCoFG_oYlDs61OCbeF8iabW-Iwkzl-eQeRWXAEEWdLjmU0u7q3FhrQgnBR-bYRmAOxD5loWilegtibUZXdZlyudIOwAaRo_aAz9GwQ8vMFAvzgNqnUmWAl190LHSeUhaocUlgxcScciqyIBvDJQ72FqsvNWt2uwR6B1EajeCGQYlrZQ3PwxOC3sOFfEuN_1e55sUn050fN38acgCL_dfPZ9yq2Yo_yEG_T4rXySIwjpIYr2d6YnkMjGhjv9SIWduVbpftCd7SnkrYKozKNIRlOtoQJ10GzspoIf3OLDkwYDXgAU2cXtL4H3duOGXlxeryy1Md2HBY-_JAU_YQel40_Tt5ZOZWYb0V9C8a8fRma1VPqlHIyCzo7p2RQ5v7LgFZSVSfAFZmNvXsjw97ilpxESZAvryet3ZDZu9q8UlNYyuG8M0-its35qpu1VDBe8rZyBL0CoMA2XUHZlrVR4sP3frYHSLqC_2Mb0X4VibdTgHR8gQqDsicHd1IJ2-rVa3uHIr_DlqR-T4-9RBZUQAhdrOj3BTS6ivLH5onK2l5Dv808-wU0xVPAuCHcGca4le7sZJyHvtJ66bxWqjB6yiR0xhvYIpnEdJO7CP5FZdT3eZeWBg5bULKcymYfYuIW5R42PKBaC0EQNe3g2m_nv1CkBX5BkflgEs4NFSiL6-2rP4E5-Ax-rfoRdbgADJevqZ2Zc67iDkPVlqKUVw1ISleEzixcVG_x3_dalH2cWRk51EfojO6dnKOkFJ35JWt3Adu5ONNCkzQNFhWekSxxZmdXhscinJIBjk-52enO4WeCpzFVpDEtzebMgO92Xg0MMKhCyByrsg9Do03QdXaMrOBOk4oTh9xzmfolVS3wgQGp591AOwzQeLffuQ-_E5gkzewgT4CsMTh_ROkEopayDmh49hrWwDAT-DxRhBn67BGX3YV2YUjLW7oyH5oqDtBGF381_fM8MaioCi2gBd8OVCDdYMNYDZzWGAlxz5tzHIYstcYeFq0iBmKgX7lMBpysvaEnuJiTyqFl_DnFYCbcY8jbCmIGAWIVocLbg-qrhpRWFBECT2GmwEp7_eR-bgZLTQUzBLVo8IkIOBia_NZ_SJITycdzPtDGTutZHMD1_v00ohunBYS-270VN1svJvMxDGyWwN4Fojx0NvsJ5xZgEGW9XcUxGJiCZUmM66WN2wEEYPC2UWcYfTTsStDGNrfNY-r8MdZi5a4JQx8ni9AGX3fwbmjJPqqhu_cAsipJ2D0TEl-mT8hwVmqYjX5Fc2rwz0oUObRTApLNTfSmqf40-YhIA_HaU3oiGzovVVksITbzr2zmV4YGwplHO0Ek4xrbBEYCxs9wUyRiegxt8HtU8pOaN9Set_7Mx2n3Xe5YgpEFQZdeEiCnj6SHeH4PwScIPF9icpZrPq7CyHn7XR5fsCCjpKdqi44RMpQ11qeYHb7gAAAAAAAAAAAAAAAAAAAAUKEBcfKA</code></section>
         <p>Detached signature made by the Mac</p>
-        <section aria-label="Detached signature made by the Mac" tabindex="0"><code id="p2-mac-signature">sXWQHnCsLRQ7_eLeIqDh6uVHfK5XH0gDM84kkYwVpAXuWO3M_46Q4omcSXV5LpteAgI-M7tPFjtnWEYzcDVyWTOMgrwFHVtHacFaY-JzjuxsVnhtukA1SlbXcQgynstUWsh24PmWMkHLm9f-RNV3u8s8u7_q23KH_xwh-SnHu11tjnAonxBSI7RUijDJWybQCA6RxRYiWaHdtIvZrNRn62lJNhKhwiihh2kBIbcCYQX_IkCCdV_DYVKfdzRv1nuyutp-dw9ULUETKa3u-OLPF3dI3ixJmizzBfax3a2wtv30e28cTclcysAUdQCUoEIhPulhssdefafbIDSA-A9xy3JDbxR-Ztvb6M54NfI_s2-u0iPv20lLgg8aN158clFlp-DilCmUhcKzwefuOpHLGRdwugvNDbPXIAANSZPdSio3NevzYE2bEz4cKcuAVKq8bHy4cAlfwhz3DMSFuBWNXdioIpQXaiacNJwVOxRwZible1CMH90GwF5C78gN4gaZp_xoyj_nMBVWynh4sRnjj-oRmBpiUH1n0-xyJh0aFr3VwId3SFgYD8P5e6kTMvmHmr9UTib8HbnLFrLqVF969ZNGwHninyybHwiM8XoMTE-ABWXRXQ7f_IAc_GDQ6Gd6s8DNiguzmma2zT4N289cIj64yj69dVlAwLmBtdvcj_YBv0Q0-7l1f_TYZz-KPBA30LIlhnWJcUbp-LGHgUBFEZDD8-oxXNAOXrs1-g2ySZX6imyRDsn3NW5JwT0duUnNINFRVDyURTDE7sDdIjGKhdDDWG4mqWVowlr_fT3rxlJwWG2FiuKvLtDs-VQA9Ky2yoKxb2DgxnxkLYJz_wnzlQVx1MPm3xaA9BdxZnMgQH9-5iw0mS4RS3-lJhqJw-m2RRLOM5DeFhLgVy4bJIbci_42iEPd4ZkronDn--W9WrBaRhTxPJizvFAKemrrsmJWBkAE7JwhQn20KdZGNwN_1NOLyA5GBZeoz6Ft8OYwoWLemsuQ8Lo8tBRKkQoQ_dM5BQFTK4hCxGUt3kw8b780d7XOTfbADjMkR5kK1tY3nEG42LT9I9x4sFjdF3t-pcdmpVC-ToTW2qXjrIg_Y8DM9Shr57EwHMvYLd7xYle2KlQep-4zGhqoVaVa_0uiQ7PJ2YSecYKxVhwwUqDFo_-60FJbfBK8uscNrogeXN89aJv4dMuam1vY5Nd7mWwyueN3oe67XT4beGSpiRXna2w7_TSDkMyDdFjcV4DBqXdwdynQtYBaS1-heI2qOPI9lQZCoUbw8e8OJ-X7pvaMrAlcwL7KyMEHil5khtg0oq7VoK9rnX1VrMRCgffQgMatWh1oi2pmUVZvTfOxPGVXr2qqihHrRQ-Gi8ERVvYd3BA_npRDHHpFjkM9A0D8qZbKSoMHu0SudYmWrGHxsubkTtsoqLvqY_lwCRSgwtv09z5iRtxslnXmi-J5wWUthtN6LJWzumfc79NHbY4A3fLn4FbLDtS3KZ4Lzw2Cdh__slLVu_kvYuxS55IieFbc9-vFk5UuvIMFvRmxF80Idra8av1zOIIhwNXdEg7Vwkl3iCn_QXANhE9OzJKUeC4bdvzATe8nhDpvx0HelQEw_IqqnoFkB9KZxmeAPP-PuBkUhrBpKfNx1EONwrI_sbRFQ03wY0dwh7Mvw_L3-CthlptxSPOpIAuLqDRPzcwYxvvaHvSPyJYiGjiSfMReJzQ3jy5TqPM-R1lZOJFvi-XPJuanOJh8JN7hhQ6_XvpUe-Ls0sw5UcUK2sq9T1zRxR8FFi32avIsojQTgaHzr1xe9AQD4KduudXrzAVswPv3uyHrhQrgMFY4v0ZaMB921iaAKpILIu079YZZEEYr8RQ5vw00DIPn60HyeFhSJ34I3A6anSbTrJZgs-qUidjRqfCxXVwSxK3lJZCyXq0lj_8mF1HTUna_bOqaBaLgIgwWu4W4b-RGagEhOMRjoZMPQqUYo6hrbv_bX6EOWZwDmeSOHVvqsNjWXt-5KUeAI1A33izNcAnHuJEgq3Kti_rkOQQrCQKii-7ZH3KvEm_XoXAKw65BF-2tGKzSmfy_J8iRIr7thZWhYshvFltn9VRZkMX-Z5sJrPW-0PSeOr_5TzZUUMtYn3tKYXsG7tiNHEoPLLmTYczSsiYnXGJShOWayE3Zi4OqVu8vJhpQ3cEKmaKBdQ9Lvi4-YF275FExcbq-Ux15ubuTlhhxkgsAu7Yfx1mCEu-K-clN8hL4-qUriAMBTU-nBzRWDW-1HUuy_nH28g_Jtf-oARDFrMhJ4F6UjborNGCG014MI_s-IDSWeeJcJ_tgCnSA_PXSDt3vKJ2NQEb0fn1PyNS8XUFFTH9nN11856DMe8YFhD8ULl6APO0XFIvPVVlaapFoGt5mWXzxG8dQ2mPEFHNb-xwc-8gp77AvlI4YPp5aMZVpz_NclyyhiHiXRYk1zyP49-PC6cb-P4QYcU6nHb4-y8suzJyD0MP0lIl-42GTKcFdb55GBeQASEPvbm-XNer4gvOpQ-t0FYysaXjdvY2Mn7UNEDWNOtA02PPCB5D0T8r9J6sQBJK-mlyIydaFp1SKSQxg5QSwJ6iHOmw1_u6JJsxuniK54Lu9Q6sl3TvsWGe4rEmjg5SgNKo7wqrjhCOgrQ6b-8yXWytpadQ_a3Lry1NGTsxdWGIahH1xVdFPVoaaHFxiF80U7X7O6qRaaAwF3vJKMSyDC_oRxvzkyVxFSkHEnyuNBtSZEiZ_17DKxds22w5TZv5SslJz-rL_shPF9Ix1vINQxtYvKqrodOiP0gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVXo8bRthuk2Dkiia2tCwpqH-AwFRjDq87lFLrDXbOFGHNwTIXJpKXs7Wqn1iSIAU9Gz7NLgxvszNcfIzhb-_P6UyBG7DE08bCRkC3MTNJ6xdcdyXwGCfvmnfcqT4zGif_vB9JnsuxuJu5P7gp_tW5l4XQUCj8SXjfAHC6h_wqKSu2P7n8ckw_C_Vt3Ca9uWXvVy_9wxERryMgjOPC1PyvdbD50mBtnGGww8E26q0Wwwn8DNQRy4M2ZePxsooab2FP0sEW4_EZfnm8MplLDvpgsRaRy8pkRa70G8zXZgT4xE4uriBHy5z4VIcVpV0_eitVqzW47qgA6aT6aty0Yk_mIADrN0XCoMDxK3yLwdI1OwNukZZwBHf3tIhn-LnSTAQTHgDi60PC7NezcA3SkkbyEQ3SIIW_wXahU8HN0edrxoz42KSevNaDoD3_EdpfXU-b679eI0m2eaKsrJtiYC5BjR_L3uFqTNxgcDFPZxTq6AXuJV2ok-fQEW0SmPGbOkNlFov-ApIlaF8tB9UdUqp2BdzD3QH3UA4SOkYOmLCrB3ZA-DW_Ajsrmxqo-qHijRckIPEfdo3dTFCqaK1TPDc-7vuvOCnuj02UvqB1Q0SPEM2JAyvoh0dv_CdOdoBakuh8yHSJnZ0guFThuOoG1_trHSVLAbd6aQ53dvKG1XMw1n0grH2NoO76lSi_MOEfDg2TCMoPF_xXofgvC5g4F0pWYbOY6y21QkZgF0b0nmWZ876i1QuetloMjariIvloMGLHlCtuzCSOPC_Fwb_9ELIn3mvlLnh5DDJB_2XoKghssN6GjIgcdsJDrtJXkFX_i5tTiXhypF9wdTm2or8D0qQ99adfIGAQwhlS0Kv0XDWt8zUTQGKk5WBgnSNzUrCtguDqBUOzQkv5wIw_0j07Wb8dPwfhQPQANhujh-34tB8b53vAorQG3Nk0E-YATsikXSLCPQyxHK1tXOajliNSVZWk9ko8CGeGbYkoGwkXbg8X7pi--vqym0eHyjdpoFBFneVe0eWTSW4ahjdwHjrWbnyoOAs7voWlZENoVlVRARidCSLzSGFh7LY9tAL1YKHorGSMvrLtBV0tLjPsPDLcB78uVTIKFqmWCfumjYT3vkTya2ngd-3p_YHlFetUuRX4F-L6jAr1G3rJJikljIQFhbcs7_54kNJxU7uwQ3ImdiSndPMgJzkpEEpfd3s4j0pUeZwOrlip884i2jPDCLLzlxrgx1VQSxvbAUxv51JbTo9SBTKiAQgBZEK8e36cD1o1A5Yrliudx1WIZYZseNzrpdnU0uaytsyTVtc5XxeBICBbspVNIjZlOgj1Sr0qd7nFI0KSkFckFn-zz8esZ70Y3WOv9SCHl7aHPQsvzTFfgKN7n9WK0o9sSSRx6whMdlLb3vSaHO1iRIKYlWHiX_jcPhWlLuHHJhiCF68hc3wBBPiX0GvGDEkMheXcSmEQF1Ng_UnYAtor71BUr1CVbZ6d4-MA-BBQA8_V7VvoMzm4TiWAjBYMDUM1UBPi1dfidEMd7MnOQ5HMdjn-hP5QSly9sVST3BUMx7uBngItUWFGqeIdJmPvCHQaLyGLTTr3NvfvFMmvQ4pRUmEicUD5vrNN_sp6gHO_UJ7xQnH_Dk66LB4ndZo3bIfFW6yGmsXUnz9Ph6ZUK-K4H8rNFsBTfPk6lC6oJg2a-s6thDDW15YPJicxdoNvIJZHh3FHZB3aBxxf97NjehKRUBF6gOpafv-afh4XX2z9d7OiTFuKNWN7e-wZszuH4paTWnDakuXnTn-aV3AP3rld3xVa2lppQVXyayixVOAQUMn7V6PPyZqmMGtWssFl5WaCuAIcEpRvg1LeX3G2dBJifWDF45nSBAX7kkPRgG_sU_PsJPIBprlL9bvsuafrPvWo91oAjz9JhSahAJtBxVjm2KYMRQW2v5rtSZmRLuugxH554pgnEIWEx3GqArT5SK-UIo1Tu7XohclF7Mch_-qv7ekLTi3W8Zf1Z523YJtGwvCvdwdhIgesUOM9u-aAT1gHoZUEtSfJ_WekqB17zGZIbmfncmQUBG77onXea5zJ-CtGQEUy5LvnMFBDTYHwkXxzS_Xex-Y71wH9H8YwGrLDnSowNETvro8ib0djJbcoRHCkOCe_4XEZvwf6UthL0HELY2D-lKTk59ZaogNORTs6EsTK9sxQv5nUd4swu8JuPiu6RtxUjC9W-eQU15THtwsqJkh-1Dig4BZbZJj4MnMYshAKvzBOJdDXNTx5qgJFR6GehTM5dfiSrbw48WSLbMDd2R4ea1jlpMS5p1zz33ZTIleKfEE8Vmx4ckkQkijoYwPLR0xIg-kWvPnjaR8ARif2O4owEMpnap_HScZ1ps6CSCC4rlzQgBPWlhduVgI2glFhavj-VpOOdoIaCr5or7Vrm6cpTNvHnJqQEsHDJR7HObk0xi7XpxXxChii66GgBLPOCL1H6TNobAYO4-iuYsrgQfsZB0GBL71XyZdnKsRxtTl5gImayXM1PyVm-HDMUAt_KSZ-jYNZOrBYONWrZRASkLvVOwTaafqKa9ijhtfg0RjeNjReA9STFpoW1-Er91SiURzCh0aK4YK0dncWT_ZLY0-rtd4_0bM173FxlwmAd4OlyReHYh4NvHfnQ_Pq_YgYndTud4Y36yPjZQGTnAQKvDF3IB1lzGdUhyHt9JQzDmc8qmSQEl3Yhuo_bi6rXZ8n7g8jQmfFixuSWew6cy5rq0IbodyHmvorXMxZhl9nlYXjzvxwRivlws-Xff71VZ_LlZ-KON2jOvrp7D5LxldYjT7qP25m54wxCEDur-p9LWPnJ9GUERoLZleRn4d8_UHAkvlUzCNVKkASZRZoid5ts3Vla9VCTabNd3rdq9dTsFmNUFoDC-9sTZpZkjpASom1FDRc3Xtw4RMs7ljgPyB-bSrQb7DjQc5OHV7B--w9vdyone0S0WR69XJbzEp3ve4i55qCAkdFXIE30yEssCf_EMxuIoWb6jLXNI1cfaJ22bqI0quvZqlgOl-ml_87JML4Avkv-ZD028hG_xYMkg7BtYIHhlBJOEkILKA8HtS_VNj52gbpgpxX2g3iaedrqO4QfhG4bLG-byb7wGN4Wl4BRxzdOw4UyVWsrMDflNxQnQv-SZUpNsd8jxSvBqULISs__CL396ClnET6Utk0e95_7t7-0NMDGkLQ4JqtvjNfbd_CDh_dYXRgjC_InD7rt2CJROGjsE65wVX3tPNKj-8BMaMEspHM0WdMegENZGBga-17wBrexT7PXXBxuGnStQbOezJxfEqPANg_NxtEAMalBcHjOyptlCfqa7CpbQU9ugTm96oaMttxyamZPoRftZfU9xhQSw1OJfh1TIeMpjQi4gSluFnuOPJc9pXa-XurRlV25k4ZS9plUDywyLrtITrRunRZ4q7XKc7udrS9s1-wLO3jZQNfP7b0CV_GUOLAHeAilzY2gTGHZVZZCEh6mbsZgBRp_09QODKB8IhhPMPzZRdzj2NJE-vJqrpWa0fwHBZTn-MI3cPpQOLhQ3hR53vGMC0z_ehddTAi5DmX0NKYwfN2afKSUj961lPxxkieKHlI9fIq0adVNd7Q02sEcSX-Ppf3mz37kLR2KMypSgRE6PE7mWDmHKElS2D94482_4sRDeJX3bCsbbOeJR5giHfXzNNng9X1GPDQwYagkkb1QT1RPmM9XfMB6lTvfofSKowIMpMvTvkUsvFUhcrjgymLawdlhP5OD_C1moL90sJiqnPURMLw_QQa7vn8iQNEuM_igyGMK4yCaV8gjSCrdCDGXrL2YWSPSkcHHsqiHH0JUDbFjLYfyK7xOuqrhwYpHnAAyZReJOPQ4FLctpvaPqBfWIxJ040RYOaxRt4Fr8wEnH9FJyHcU7fcpbd1TvpiIMx5HzvyYqV_tgstiskkTbJymgh26T6R2sP3PcU6KcwaFZ0sXeGiDNeaZWthIwFZ7_WPQHSMaOPJa_hvn61GQ5wTFTql2tSRxwAOGiENhea9Qxmj0Nj8VCOzK3a2EyTcDojxWY-SOWAqRzokWW-8FFm-94hKWLBclWYNhtugfD8s7syCTiqmnyP6caGSVgnszvWPc-t4JFlGYYVCO3-Zbp12uPba6AQuTTXtlPw-ttaXJMnMSR3QVRHDzzvdSOJG6WdjsyP-BEDUgC26hQ3L_yoq4MTdLo2iM3Ob9RUj6DoXNLZrh9aSG-UHeD_XsG132bo1P2skWA1Y2tIPdN8S7ZI5DClr3shNiPl7B9C-rEZZOa3ZYDnQya2F1J8lTMp6E4av0V9DIhr5cSxqQ7H0a3-L6kLG-XgQnXhigaLwuTtra17ldE_1HeOrki35TArJXnLD_QhbAdgAcqkT39wUfoay3Q7GRO-PlknpWAFjtwc6LoH1Ooud_x8_Q7VXWcsb_RJG52z-kQF8DLBDRdbnwAAAAAAAAAAAAAAAAAAAAAAAAAAAYOFRoeIw</code></section>
+        <section aria-label="Detached signature made by the Mac" tabindex="0"><code id="p2-mac-signature">sXWQHnCsLRQ7_eLeIqDh6uVHfK5XH0gDM84kkYwVpAXuWO3M_46Q4omcSXV5LpteAwI-M7tPFjtnWEYzcDVyWTOMgrwFHVtHacFaY-JzjuxsVnhtukA1SlbXcQgynstUWsh24PmWMkHLm9f-RNV3u8s8u7_q23KH_xwh-SnHu11tjnAonxBSI7RUijDJWybQCA6RxRYiWaHdtIvZrNRn62lJNhKhwiihh2kBIbcCYQX_IkCCdV_DYVKfdzRv1nuyutp-dw9ULUETKa3u-OLPF3dI3ixJmizzBfax3a2wtv30e28cTclcysAUdQCUoEIhPulhssdefafbIDSA-A9xy3JDbxR-Ztvb6M54NfI_s2-u0iPv20lLgg8aN158clFlp-DilCmUhcKzwefuOpHLGRdwugvNDbPXIAANSZPdSio3NevzYE2bEz4cKcuAVKq8bHy4cAlfwhz3DMSFuBWNXdioIpQXaiacNJwVOxRwZible1CMH90GwF5C78gN4gaZp_xoyj_nMBVWynh4sRnjj-oRmBpiUH1n0-xyJh0aFr3VwId3SFgYD8P5e6kTMvmHmr9UTib8HbnLFrLqVF969ZNGwHninyybHwiM8XoMTE-ABWXRXQ7f_IAc_GDQ6Gd6s8DNiguzmma2zT4N289cIj64yj69dVlAwLmBtdvcj_YBv0Q0-7l1f_TYZz-KPBA30LIlhnWJcUbp-LGHgUBFEZDD8-oxXNAOXrs1-g2ySZX6imyRDsn3NW5JwT0duUnNINFRVDyURTDE7sDdIjGKhdDDWG4mqWVowlr_fT3rxlJwWG2FiuKvLtDs-VQA9Ky2yoKxb2DgxnxkLYJz_wnzlQVx1MPm3xaA9BdxZnMgQH9-5iw0mS4RS3-lJhqJw-m2RRLOM5DeFhLgVy4bJIbci_42iEPd4ZkronDn--W9WrBaRhTxPJizvFAKemrrsmJWBkAE7JwhQn20KdZGNwN_1NOLyA5GBZeoz6Ft8OYwoWLemsuQ8Lo8tBRKkQoQ_dM5BQFTK4hCxGUt3kw8b780d7XOTfbADjMkR5kK1tY3nEG42LT9I9x4sFjdF3t-pcdmpVC-ToTW2qXjrIg_Y8DM9Shr57EwHMvYLd7xYle2KlQep-4zGhqoVaVa_0uiQ7PJ2YSecYKxVhwwUqDFo_-60FJbfBK8uscNrogeXN89aJv4dMuam1vY5Nd7mWwyueN3oe67XT4beGSpiRXna2w7_TSDkMyDdFjcV4DBqXdwdynQtYBaS1-heI2qOPI9lQZCoUbw8e8OJ-X7pvaMrAlcwL7KyMEHil5khtg0oq7VoK9rnX1VrMRCgffQgMatWh1oi2pmUVZvTfOxPGVXr2qqihHrRQ-Gi8ERVvYd3BA_npRDHHpFjkM9A0D8qZbKSoMHu0SudYmWrGHxsubkTtsoqLvqY_lwCRSgwtv09z5iRtxslnXmi-J5wWUthtN6LJWzumfc79NHbY4A3fLn4FbLDtS3KZ4Lzw2Cdh__slLVu_kvYuxS55IieFbc9-vFk5UuvIMFvRmxF80Idra8av1zOIIhwNXdEg7Vwkl3iCn_QXANhE9OzJKUeC4bdvzATe8nhDpvx0HelQEw_IqqnoFkB9KZxmeAPP-PuBkUhrBpKfNx1EONwrI_sbRFQ03wY0dwh7Mvw_L3-CthlptxSPOpIAuLqDRPzcwYxvvaHvSPyJYiGjiSfMReJzQ3jy5TqPM-R1lZOJFvi-XPJuanOJh8JN7hhQ6_XvpUe-Ls0sw5UcUK2sq9T1zRxR8FFi32avIsojQTgaHzr1xe9AQD4KduudXrzAVswPv3uyHrhQrgMFY4v0ZaMB921iaAKpILIu079YZZEEYr8RQ5vw00DIPn60HyeFhSJ34I3A6anSbTrJZgs-qUidjRqfCxXVwSxK3lJZCyXq0lj_8mF1HTUna_bOqaBaLgIgwWu4W4b-RGagEhOMRjoZMPQqUYo6hrbv_bX6EOWZwDmeSOHVvqsNjWXt-5KUeAI1A33izNcAnHuJEgq3Kti_rkOQQrCQKii-7ZH3KvEm_XoXAKw65BF-2tGKzSmfy_J8iRIr7thZWhYshvFltn9VRZkMX-Z5sJrPW-0PSeOr_5TzZUUMtYn3tKYXsG7tiNHEoPLLmTYczSsiYnXGJShOWayE3Zi4OqVu8vJhpQ3cEKmaKBdQ9Lvi4-YF275FExcbq-Ux15ubuTlhhxkgsAu7Yfx1mCEu-K-clN8hL4-qUriAMBTU-nBzRWDW-1HUuy_nH28g_Jtf-oARDFrMhJ4F6UjborNGCG014MI_s-IDSWeeJcJ_tgCnSA_PXSDt3vKJ2NQEb0fn1PyNS8XUFFTH9nN11856DMe8YFhD8ULl6APO0XFIvPVVlaapFoGt5mWXzxG8dQ2mPEFHNb-xwc-8gp77AvlI4YPp5aMZVpz_NclyyhiHiXRYk1zyP49-PC6cb-P4QYcU6nHb4-y8suzJyD0MP0lIl-42GTKcFdb55GBeQASEPvbm-XNer4gvOpQ-t0FYysaXjdvY2Mn7UNEDWNOtA02PPCB5D0T8r9J6sQBJK-mlyIydaFp1SKSQxg5QSwJ6iHOmw1_u6JJsxuniK54Lu9Q6sl3TvsWGe4rEmjg5SgNKo7wqrjhCOgrQ6b-8yXWytpadQ_a3Lry1NGTsxdWGIahH1xVdFPVoaaHFxiF80U7X7O6qRaaAwF3vJKMSyDC_oRxvzkyVxFSkHEnyuNBtSZEiZ_17DKxds22w5TZv5SslJz-rL_shPF9Ix1vINQxtYvKqrodOiP0gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVXo8bRthuk2Dkiia2tCwpqH-AwFRjDq87lFLrDXbOFGHNwTIXJpKXs7Wqn1iSIAU4bw4raN7cGSNZildvR_0w8Tjz504yL19qQv4_inyEt6-fEXtYvlFYAmLiDKJezn8EvNN6eL6FZ-V4hYyxcilYkM3TU1Z3ppOqXuDNOPEN9ILyyzYScYuhTdKvQ8v2QLkXCXuKwpuykKf8JK7GgulOnYbh--AfCu25MSkW9gADVk8dKeuRizjcAQvrpdl4HQ-mFOWwFS3BvrXRW58y9EBkirhSq6FFNLP28XMBfQIb0ga_-SxXmXheJdBGjHf2Ro4RzLIJNU_UUF34hEkQN6JWyO-roFwXU0bW1suKZ-3ka-PPwvgWofs3XkqaTwdVrTHITbeRvWvuMzF5Z3p4oCoU7GcLVIh1d1iS7-2rk3BLqIhK2T22FdsB0E30R4GiDJ5_GGYlLw-U48NDnGat9g9bwSBcgEzlbvreQVhFdYimKoPgNnpafqiRQjbo_HrEr_q6fMrkwwUMUmRL68ErYZ2uuRgnB32E8dpDuz7_REtDQlKRfcbGt16l8d7S7MtvVxuSlchlv2ZYNoZtuBl1bybtRa2dEbvpGWnJcQCrq24TALFD2e60umJx5YoCfctUrw00yb31izmtyT0xVoPTzNS8cefdCuzOI3vSTXGueEapzq0vB295rIWlau2M66hFqt5guKjXmEtURVSp9p65xjFWm36o0eZdrvKRkRhCe0SbVQ3mceUSpHD_QRrK7gIMph4dR7JTXnpHDYO3AMy_Od8nUiJc-1QSCZK9xfdQki1xn3JshwlHJ4-09xbLZNhivvkd5VeJTG75mNYLbPNmgT-rio12eE0u6Z21xL-roCvNQD4MY5cMyRIb1XBY2keblSQV7rSq72wNkZoi0THsGBOQ6FF9TPXdymAMiM9bi43RB-aGbciIM76iMhXt2Udl2bexCmJsjt4c5yV81ZvwJ1mP6hgZbl1jfoaT-NGpd2ZElJLzftreQARwuGH5cICfsDuz4ub5L3E_hz-NotJ1FnLL1DFICnNwDPkRoF2Vmz2lQBEfWxTxwEVpz_AVyz5beOrQqHASoa9bOE-JHlUE4AjwI-4saWISvwMXAiZQojiNvLBhWBdleCY8XJRgI4LHcZnNN6duaMZpXeX_RZjqZ4b9Psd2VwpJ5Bp49UgoKFJNYKmVR-uhOsPfsDXcBrkTLjpXdU-T2fG9NzAbZIm2XqzNZzRaKZjmlbA1FIKA9axMlAAmnfxCCnx4KfxLL41x1vMA_9g9ZPE_XZS92rY17sRq0n32s7o23LyZCr4EBvKYCbeeK68raspHzH1_ywd_5eE-KH54UaGIKYNXsgwe-bWwZTXhHZ4YEaynw4SnbkpANtYlbfABfzeY75pCC-TQp93YI_mmjodwDXq_v-jDynlVp78LAOwoY7N0n70cKFwrsqzu2oHDuopQQormegZtbOGAV-Rpr-cP01yQYJBLOWBR4nFlTh28vjdXD_GSkGdxDVVJXeDIw86MmFepDHdu11Cg9_lVlB2ud24T1FuWtsp7V1cnJthgnJukwy_aIvJp_QMNZ_D6AObP3HUFRJIVNlhw3zx5_4eDogfQxjnFGLMNu2xqUvWl0E1pgUM2AyXs_MJ4oUEfDrsr-L4BYbv-7osJK6rxmgQ5HE6STZNRMCTsyG5XXEZK1z1bp8-hLI4Hqaqs9yvW2lTMeiDbR40DBBYGvh8-jQZfISMLAULZW16orfyBv4ATfzqpQSTw4L0Rv8qCf4L7y9yGyv-WSpyzTtrAob0-Bm_CuOujULBl4EmZPRCcuS8F6A0SxuWW2-j8N4cfbS4ZCZ9jpHntG-_poSpuH1jHs9eDICUXAGbyjk1jz1mDCOc7Q_p7IHvkqGr_Lpu1YqwZhgL-ilOi6GbDp4gbyuxWnVst2eErRp9tx3U-yNQeP9bAb-sPD9H6T8hQhZXyNJDr-cc5w1FVLU84kjBgJSSPL5Ep43O-UXaxqlc-E-mkaEePDhCLLdK8FbU8b0tzLFyWVLxCo2zBLgSa6jii8MH0SKcWci7hXxi2d4RzbtZHLb1wxx6aImxW9zLx8PgHGvWZAbLlZDkyoapNDSzQTzGWwgVX7IKw7bmWsr8gab9uoRi8aALG0fNpBD0-ulmgrnAwnBa8cRu-eoMiOUtms9CMvbIXJEfCgLjl8Cc3kJZA4uom6iez58Gco_R6pCRGYIxYfXzKmAVM7c3D3j6ICU3Bu-jXamUzbXFQJus7ho4h09zuibGj3dIEygYgl1_5DkWUiQ8soJNs2AWtOIJrVBPicVTINftRPnKOvHv5rKUgHI_hm3KvwFCGT9geQWl3beEouY-EpyF0J9owHVRx6MpZdY3AH7TRSQTnSkIwXY0ZGNgQ1_kZ6nze9j53YixFC7oMc2XtTyHnUPArY2I564xbXsfY7IezROFJBSDKHn_OaEduompHuwlO7SAAPmXgMg_Hs6Uig72EyJvE5PF4QS6wQALR6y1xB0pRByy6sZ6sHBl1siY2FuzeyFSSe-U3SInr7UvTGDA8djxMCTy2-dzkZquDf8rh6mtM_ZmTdRcGm_agQJOKVzBlQ3qHXk3Ocpuiw2d0gWVm35gmg1iZ9zpmAeVmxe63AY0uksl0g2Bgk7sOvoxCLVwQ7EUSJ_gRiuGl4SwRZlk4MKGT2YHLikkVXWXr6zdREcypSZ_VXeZQF5fObslGjzEyvEhm2Qy6zq1laK9f1F6NqkdsCcNoOGlaeZVmCM3d5rjdWCV83Y0Fkec4pdJmqWYL8l3wiLOGpn_Ejtk7tacGa_HoKMSP8W-oWgGAPR9Wjyu-qda7oBASX8wN_9nKcnDzgKbAiIhIgzP9hAKyWOsvUjILWqDFsSe8l_HfNSTifPwmKXggwnIpvXLHcraKiZ_fNCYRjeQkI93uellK84F_08ocy-OGAunuoyKIOo6bYmz8zeXNSnIalC0HhvNyzYSAW7VLql3PYdiafM3ttIaTxlaTBSQ8G8NRaUFyOOVlhcnRn4J8XPl2gG9WDpNpmhW8j2WZAY13O9dA3Da0wb4936TcSXzAkcA7QWsplOTqWK6v_UZcuTBMY1W_mKHCCI4QPWshLGswAagmlHIYDxyZSqDEAkjsQpmmRJSO8eYCb60vrqtRo39p8XxSrDW430MMtzbrhS0dLxMwzeiLcLuMmWn0lOhfvkHLV_wtzfBEQeeVdJ_rQMLVS1WCNEYxCJ3FD-DTDp7gTmsMQ19zOrWB1ICBMnQHrCXB31rLIMWPau2DHJHpiWLNTdmMPLPD_Fxc5Hkuuuq5oIquzICHfyZSbzb9Y5vHwxgixmUjjzVLjEWGEAcuFOOVY0jyUBRsA1yAqRoe0IpF6MybhdfwS_OIh2-Rl0Zdn2EZswZsLS3XohFQ7lUV89Onk1q-nFTiA44gwlgogtjF9DYbp1XEzqNA314uUehgktIw9jha5jxsA3RBlBXQo8H3F-njYDZarlnVGoKikImHK3uUzFidwRpVEPK1XO789rPeVpE_Gt-HjYHOGASt_0OF0FkINedCUUzKr-5VZ7ebqiMMbPKdCejNllclN7N5fjk468RQ5FJm1RFMpAcwbz77Zi7YKgPHdyIGL4bp670OBFkKTjL6qmlsq8DBV0zkZ1Wvk-EI_tlwYLvjOLR0yGBUHldAsJ8__msTDS4wnxJ407oYPObnjhvW5-nxsE7JYSf9wFvoXrOcPGKK5mFoDJISFH4obS4j8NLvBR54ZLjVvapPlYWh4orJKMVnnK_VeJo2Ugot_n6ebCGO2ItNayAsTZROk9F7djaI5pELBy7NYVw848-x6mzr-GHTH9McHNvqa7Kx68KZ2gwe5RSbpy3nCv8Y3vd0YZI3yW3c8cS4DB5QkjyYIeqbwZ8_i1YeQiZg_oZ9u_5u3TDW7bZ_t_eyS_0ngZo54LmZxPwgAwnEuPgkuWyFaeH3pi9w6GED26iNMrt5PV7qwDssf2ckTSp781n_7fRRNNpjbluJK4bS3iM8uBafCLnQXx_6GJciGThQcNq_6MkmBP1GXkCB7dl5uDg_TnV3l98bmKXgGZophHkM2wsq9acm94LhaPsu_N4ZXXSPovLQbE-lsyu30Izc2w1LZqu8DbZtvtwLUGs1c5WT--yHts5rkP4074vfAQvgjJualMnRM5vketwcM2EZb8PWW3sIO0P5Jwh4I9MaJyt1_yNVc8utBFP4utpvBmQ6mQoep7rC1LSD3J1CUhd6LTnEGBGWeU4U8wC8d6388qZoO2Jhn9UqGxJWTeVWNB40SoBq5veE3klOOMPLHQxnpS2JAqZWDugdRwSHWrAhDH3hoAaTSasxXu-CniEhQiyCl95IQkmb0_V4J9bE9zQwkewAhFmvB5gNJgc72pLC02UHGJkJejw-IPv8feAyc1TRkpDGJrGTAzPG2Yob7e5QAAAAAAAAAAAAAAAAAAAAAAAAAAAAsPExUYIg</code></section>
         <p>Withdrawal of the Mac</p>
         <section aria-label="Withdrawal of the Mac" tabindex="0"><code id="p2-withdraw-mac">U0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVKAgNBxJ8rjQbUmRImf9ewysXbNtsOU2b-UrJSc_qy_7ITxfSMdbyDUMbWLyqq6HToj9ITBT3YaCmogwqMI0SLsF23ErdgnMHp02S3ecTQk_E5G0jYS9BwD3KlVCUnfv_79wLT-0ZEpjQOlMu33-bqiNJ8XDT4bONd0AzIw0j2gbF69ixECWOvudQL0pU6PBBkMcNjqKyLaappBUZSv2UZgaMPtnEuulmxIdHNrCuHP8Gfuuk-4XpGdc3md9Gxky0UaeSeUSG_GSoKAk7HbRueb0Mhd-VCeBpgh4NTC19ubG97pQCreqpB9knZoCv73XmDO6G9ab2bbDfnNst458Hjivs4jmttlThBeSguc2u9qPbG1DH33no5sYoJXMvziiLZQP2FMHABKi3_dQkW_efa02SDbMEyksAsBQfB6_flFdEEiLL15Qxw54UW3HT5lxPUPNpF6-90qlITcQWj2b9lXx2GtqqnBxw-3xMOURXDJCFTzZiS3bbmBwkG0WODPLyBJmTbiKuhSErx6wzgIG9euo4qDf8z6a_CtOzBxtqIuc235wL_bVaKDEM6nhxvFDEAdpJ_KczfY8aPvU-FzfBGwlse5cHQTaV1gj1zLPqzblT-9KRZEdctnta5LdR_qDW32CeTPPCogCjYW4u8XNaTk4RuONizVp3gLqYEgVroqcbpRQAqDgBdEWUBadbwJcmXSKEEBQ3CeEoENVM4Ku_k-AMZd-YY4ZIiZD6bkuwKoxVa70_SEwzxZLjyQwajJdQgvhGaC48gFyqXSAo0ULVi4uNTwexLrSEBUmKZITfyyfqNkEHOZrBtGzRuQzTctxW2_S7FyVqF7jimPXcBjRQliAIOVdxV51zV_8bU1-gVYWgh5HlYjmwtIZA72lYvFKfpPDV0UzUEjwO4OMD88kD65BfzHvwV8XHKeI8wWn2pIVJLHv4N3mKuTssXFrW7yWTtC-HWZuhaCwlTJiLAnYmPDedZim6AJRF2bEQNouRcORxkVYJdOwzaVfNI3gSqPHqu0LtqDrJNkmCHfIRM_xVp5O7X9569Rq1iuye43WzXW0qsQIld2f0mouZKgzmWikrdC6CeZAJrybsFFqtWkQHKDyaL4TaLFFhwM3-_2OUeUdh73HbeAnCxYOQzgNP7oQpdSZedVk045Yv_zELJSlIP7MSQEPKhnTaTmKuEvEl2kVQNmbQS2cFciKXUGB1JS01A1j8qGyBeitmgvBB_C0Ckeoe9uC0YTWIssNrwtj7crOLSjdH-Nw2t377jlDDqMj75soISj3AHUIlKi4Z_zkUV1hovBGIzsWBPQLT0wAF5sSmRLyfNwRTki6X-EqAFki8FbCFCSwC2GZ5ddq1_Yz0OyfhhHEjWKtYG7Epy9UHBB8R8BoMuU3XKY6w0xSrYdkqr6-n95o69qWqM9RXm0dyeX4uBSVILRLiomsC8lGut00iAFoJB1AeE4GdM6NEDm9d9wz4Je_pdFRU6zrrHeqbq1E3u4_tL7C6Gem8NLqr43ZWX3dUf4mHROS6YKqyjf5dg6N2_XO3sbadC5U5gMK2LpPpHgQRnSvNDKtNihAsyY8Kl2vhEhwgzAGDR877KiQgwA7OrhevhpdzG6Z0HwKuImoGT_uVy794_PW_e27fYRLyZ5yuwq15Lc894WrXVjzneEiRUDXcBbvmHBx-Gz5hkgtJCL-N963b3C2EZinHrQchiBTdSXmns3YoBMNtyKicSpopLFNiYfaCXTp-uopPaCyPE-KjZuOdUTLS0PMk14CVsa0FRVyV5-ZyaLdO4ynGgTVf6DcOEvCXlL91CWwESfQEdcxAkpWS5ba6ZAFZJAsPJQFOM3CGp0C9Pzy7Nixzl-2H2Hz9wnS7FgEirYZ5JWh0Xxw3t1yc9zPiXA_hNfh1vAF4_H64iQ0VRMn85yTdlv5nwdkS0AHdN6i6qxNcKQ77WcFsbFsR0UNZYSe5kySPwqEeQtH_pkYAc5pgpNP_cKawtaU-Fs_l9zkRLh0EAPgao1HEa3Ayvw8QxvxL2lbOeJCzYdJErmt30aQaznVx3cXMQVEvBOjXnKZN1XDGS3PzOonC6yXWcGq4InCYiWKCx6MOHFOeom9obxPs16gHFurVknO7xCmy7mP6dexXhPks2bgxJ8QXyOcsWYP8amYz2-R7-YeHYvB8LR11mygrKrJZszuNT42AQJMwZrlwoW3mJWU7SpVxF2RTlkW86tDNO0LDhEpgCNHUUEWDBMakfJE9Q8zeA2c848WuEmm4O9Ovcu3Zl3f4vZcn626zFgO80KpcEZWavVqrZSZ9pgJN5HecLeYd8yGvXltzh2_rnHV0RmnTSFmxxIEGyEmDdLsQtFBUguIFrkdl0AP2Fl4ufCuQjO9-ouzCi1GVhNvky0YplauoQeoxnSboUVzD3-aiaXZtaccyu1SFWf2gK2-x_L9zsQX4UhAju-D-iqBrT55O0XFdN9SHuVKW3FodV1sFZTF0Mhs-wNSCv6qn_7FLgo2RMxeuGvWYkPr7LuAVtmg7hHncQtl6LM3z4uWhYLqP8qIff4moJGR2VaE9VDjuZscWTlmd78Lu-jaWgYIB4iWbLwSuaade8B2RFdAKj42xBtIPeTKh8mqF1HEDGaTm6t6ETeosiXP0ASkHeH0eYTRU1DBhYVSTXeCcPMHCaryMOJSjprLR2d7uJjaGXN67lqOVDGUuJCRuQb-pUONHtPAGVLlgCdEl-lw-ZkkNTVDeX2OmOjrpX0NlJ3qTEvnE5IUqviVKlXhpLcI0xCcSz_ufZN_VCZazVDTiTPwrGxl_5fk-xvxnLypZCw-ySPQROGhm3m_JGaAGmZ7MzllqF_WZ2hE5PdHlO0OD1_IdHkJsI8gO-98Tv3CkEp-Xftz6J2OqdswDP0PgL2gTpXfGcA0U-WfF7tE2FCpYykKsFPCiyl4Nje2vcUHPn4xTMRw9K3BgZR7D117Jk0rUkzr-snidbm8vyjBkoKU3yAc16hrc3WWk469AEPwtZZSSiEXzK47JtRKbIp9fyAlXb2wHGJEZxNqJ0vmJzmwXbYWUuosPpnb3lZMTSrUTkoT-jhOgRsbDU1XbmBX7IGQRTKWW1tU70hfgOV2zwA5B4nrr08bM-NaXDTkdg2x84WkRZVGkhW2hcD80ygVXbKI7VZg1zJoJiJg6gcWhc_TfgGJod5sI7IRHzY_JvEGj648IjjOwC5Wfwx_CYM3TAGTqUUn66p88iWNZbEdy5AYIk3Dim2OvNutHx_Eye2TkJUOqb8gRHDV2y3AQ-WUj6azH1_CnMBaHiqRzXVMuJtGpnDaXLjl8wh-tDQNC_VVw97YQM8HI05IlMMojeb1PY0pN0d9yHMgzxkJ4DAh8WClQD8dl3FFHZTWCptwVTZUsbY6zoLxyuA2QCuqmTcjEfaoQOeFVoAWVhfVpzQYqfiQ2cajvXQk4DihWWQ4gNM44B-Q1Hn4Zh8V6Clb2AmcV103m83WbFk6zGCzU3vGAHxMRIjqSPE81uWEe7srJTMAx5I49QH0-bR_WWhDGD-36fZpXnsD4ekNrS8IHUerz53OvK7Z0IaCy0JMmIN_gtIR48Vg3tJEZJEQhiuvnCRvHpdxivM00fmv8dhWJYwUOeY377rna_IdRCtqcj3ndUxXn-P0ERrxBW18Bb4-NtxJzwyuRWCEdHdQiwMt8YfnYhMwZBYn7g-u9qsbKSG3JPx7MhmuNife-epOXALOdH2bVQ_ByHoXdb0THf8OxSimCTzEn-7pW2mM9c56PsN4RHE-JgXZXDjJ2SE7v5fiE9T2_F9657K8rWG0txnUlZp-ihmQbjPn5-gAiyqC93dqeFyCyvWfQ924H7SwV4yH-QoAxaF7oxpZtEvFGepN3VFL74YXwqnD5W0XYYwcmLHySvP6KDYlMurHkuaRN2nk8JaauqgG-qt5vEIIY0gNPoo3LsoYm1zEdE7Q6iU9sRw-3tg6FDusTGAUxfVHPRmFZ6B2a_a52zQP8FQPciVWWP2A0bcskPKU-scoMyLoHOm4qo1b7GT9365PugrimO6yK5wee5WsFkuk65Zh8dQRizZ52T6B6r7-S2E-dWaja5LsVGaDSdQIPKU_eGXCS03Kxpl1sMlmHvrKDFKjIc8wFHab9oxLrcNLtoCTH9PR31VEGYxo3CPoDHxDWIK1yRjUa_1rW0__RdT7QF22OBw8lN35bgCJMU9ateUtmNJqFraPy_n2L5M_XA-_glv6RBKPr6WUnft2UO1eYMQrXweisI3h5NcSE5KRmLhO_HSdhKWaDmCeerrR60NBcBLKmk2Chf3UcFfUgwcYpth2Ac8yRkRiEo9WOV45RgFf6XpzTrrChmqmoO4J_r9mVmyCjua_LeJFCemqPLID0kyp87mpNv-WVWt-_RU11nJIEhrSladoGOnrcPRGSJiqKrudfe6_MKE2DiLjhRrtMOQnWVmcnsG2nm-vsAAAAAAAAAAAAAAAAAAAAHExccIyg</code></section>
       </details>
@@ -496,7 +615,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
     </section>
 
     <section>
-      <h2 id="hardware">10. Where the secret lives</h2>
+      <h2 id="hardware">11. Where the secret lives</h2>
       <p>A fingerprint prompt can appear in front of two very different operations.
         Alice should be able to tell which one she has configured.</p>
       <table>
@@ -517,20 +636,20 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         nor a login proves which Keys.pub device is present. A supported
         <a href="https://www.w3.org/TR/webauthn-3/#prf-extension">PRF extension</a>
         could help unlock local encrypted data. The
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#hardware-and-passkeys">provider rules</a> leave that
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#hardware-and-passkeys">provider rules</a> leave that
         option disabled until recovery and provider loss have been tested. There is
         no passkey dependency in a contact, signature or chat.</p>
       <h3 id="signer-check">What a valid signature cannot tell Bob</h3>
       <p>Keys.pub requires the <a href="https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=21">hedged mode of ML-DSA</a>.
       The signer mixes in 32 fresh random bytes each time it signs. Bob cannot
       tell from a valid signature whether that happened. Each
-      <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/history.md#signing-provider-contract">signing adapter</a>, including
+      <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/history.md#signing-provider-contract">signing adapter</a>, including
       the one used by MLS, must demonstrate this behavior and stop if its random
       source fails. Once a signed result is saved, retries resend it unchanged.</p>
     </section>
 
     <section>
-      <h2 id="conversation">11. Two people, three devices</h2>
+      <h2 id="conversation">12. Two people, three devices</h2>
       <p>When Alice and Bob start a chat, each needs one enrolled device with chat permission.
         Each device creates fresh keys for this conversation. They use
         <a href="https://www.rfc-editor.org/rfc/rfc9420.html">Messaging Layer Security</a>,
@@ -565,7 +684,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         For a larger group Bob may review a device for that particular group.
         That decision cannot verify its owner personally, approve an Archive
         recipient or carry into the next group.</p>
-      <p>An <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#invitations-and-joining">invitation</a>
+      <p>An <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#invitations-and-joining">invitation</a>
         names the starting point, who will commit the change, the resulting
         audience and whether the result is a direct chat or a group. That last
         detail matters. Alice and Bob could be the last two people in a group.</p>
@@ -575,7 +694,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         Bob’s encrypted joining message, called a <em>Welcome</em>. Until Bob installs
         it, his device has yet to join. Alice must allow for the possibility that
         he received it even if she heard nothing back.</p>
-      <p>Keep one <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#from-one-key-to-a-group">MLS group</a>
+      <p>Keep one <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#from-one-key-to-a-group">MLS group</a>
         for the conversation. The sender encrypts once and sends identical ciphertext
         to the other admitted devices, including their own phone. Every sender reviews
         an unfamiliar device before sending. The limit is 256 tree positions, including
@@ -584,7 +703,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
     </section>
 
     <section>
-      <h2 id="loss">12. Alice loses her Mac while Bob is offline</h2>
+      <h2 id="loss">13. Alice loses her Mac while Bob is offline</h2>
       <p>Suppose Alice’s phone and Mac are in a direct chat with Bob and a separate
         project group with Carol. Both chats include the Mac. The phone is still safe.
         Her first question is where she put the owner key.</p>
@@ -639,13 +758,13 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
           <tr><th scope="row">Earlier encrypted files</th><td>An original decryption secret or another original recipient able to help.</td></tr>
         </tbody>
       </table>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#losing-a-device">loss procedure</a> cannot
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#losing-a-device">loss procedure</a> cannot
         retrieve plaintext, recall ciphertext or instantly warn an unreachable peer.
         The interface should show which conversations still need attention.</p>
     </section>
 
     <section>
-      <h2 id="expansion">13. Carol joins the conversation</h2>
+      <h2 id="expansion">14. Carol joins the conversation</h2>
       <p>Adding Alice’s phone kept the conversation between two people. Adding Carol
         changes that promise. There are two useful choices.</p>
       <h3 id="first-group-message">Turn this chat into a group</h3>
@@ -667,7 +786,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         She can record an exact admission only if she verified it. She can help
         Bob <a href="#shared-point">reconnect later</a> using the part of their
         membership that both can prove. If he leaves and returns on the very
-        same laptop, the <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#return-after-removal">new membership</a>
+        same laptop, the <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#return-after-removal">new membership</a>
         starts over.</p>
       <h3 id="decline">What if Bob says no?</h3>
       <p>Alice’s proposal may already be waiting in Bob’s MLS library. A general
@@ -675,7 +794,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         <strong>no proposals and no Welcome</strong>. His device checks that the
         chat is still direct and only the original devices remain.
         If another device committed a change first, pause and compare histories.</p>
-      <p>For <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#construct-exactly-the-approved-change">every group change</a>,
+      <p>For <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#construct-exactly-the-approved-change">every group change</a>,
         the app tells MLS exactly what it may sign. Only an approved expansion
         can use a queued proposal, and only the one Bob reviewed. If the signed
         result differs, hold it for investigation. Signing a second choice
@@ -689,7 +808,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         Any named administrator with a current, eligible device can admit or remove
         a person. For a new independent group the creator can name up to eight.
         An expanded direct chat keeps both founders. Changing this list takes a new
-        group. This keeps the <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#expanding-a-direct-chat">approval rules</a>
+        group. This keeps the <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#expanding-a-direct-chat">approval rules</a>
         simple at the cost of flexibility.</p>
       <p>Before confirming, ask who could admit a replacement if the creator lost
         every device. Offer a second trusted administrator or invite another
@@ -712,14 +831,14 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         </tbody>
       </table>
       <p>Each device still receives a complete Welcome with just its own slot.
-        The sender <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#store-a-batch-of-welcomes-once">tracks each delivery</a>
+        The sender <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#store-a-batch-of-welcomes-once">tracks each delivery</a>
         separately. Including the <code id="p2-commit">3,139,266</code>-byte Commit,
         the sender would retain <code id="p2-with-commit">5,658,053</code> bytes
         before contact data and bookkeeping. Implementations must measure their own output.</p>
     </section>
 
     <section>
-      <h2 id="secrecy">14. Can Alice write while Bob is offline?</h2>
+      <h2 id="secrecy">15. Can Alice write while Bob is offline?</h2>
       <p><strong>Yes, if Bob has prepared for it.</strong> Before their first chat,
         Bob can privately share his device certificate and an unused KeyPackage for
         the invitation. They compare that grant and the intended audience in advance.
@@ -736,10 +855,10 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         process a withdrawal or erase a key.</p>
       <h3 id="catch-up">When Bob already belongs to the group</h3>
       <p>For a normal gap, a peer can resend the
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#ordinary-catch-up">original encrypted handshakes</a>
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#ordinary-catch-up">original encrypted handshakes</a>
         in order, each proposal before the Commit that uses it. Check that Bob’s
         exact device belonged throughout and can still receive them.</p>
-      <p>Keep <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#one-action-record">one record of each verified change</a>.
+      <p>Keep <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#one-action-record">one record of each verified change</a>.
         It can point to a cached copy of the original encrypted message. Forgetting
         that copy may make catch-up harder. It must never erase a decision to
         remove someone. Neither record needs old chat secrets.</p>
@@ -756,7 +875,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       dates from his package. Alice and Bob can keep talking. Carol, joining now,
       checks the <em>entire</em> tree and could reject Bob’s old leaf.</p>
       <p>Before asking Carol to agree, Alice checks the
-      <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#check-the-whole-tree-before-inviting">proposed tree</a>.
+      <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#check-the-whole-tree-before-inviting">proposed tree</a>.
       If Bob needs to renew his leaf, he performs an ordinary key update called
       a <em>Refresh</em>. That changes the group point, so Carol approves the
       invitation afterwards. If Bob is away, the invitation can wait. Expiry
@@ -782,7 +901,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         <li>Check Bob’s new grant independently. Admit it in a separate change.
           Only now can both founders exchange messages again.</li>
       </ol>
-      <p>This <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/mls/recovery.rs">five-epoch test</a> keeps the same
+      <p>This <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/mls/recovery.rs">five-epoch test</a> keeps the same
         conversation ID. Repair alone cannot add a person or turn the direct chat
         into a group. The same owner count applies to group content and retries.</p>
       <h3 id="delayed-messages">What if message 128 arrives before message 0?</h3>
@@ -790,7 +909,7 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
         application or handshake chain. If he expects 0, he can process 128 and
         keep the 128 skipped keys for late arrivals. At 129 he needs to fill
         part of the gap first. A gap alone never qualifies him for a new leaf.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#delayed-generations">storage limits</a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#delayed-generations">storage limits</a>
         apply separately. Both chains share 128 skipped keys per sending leaf.
         The conversation has room for 1,024 in total. At the limit Bob can still
         process the next message in order.</p>
@@ -824,20 +943,25 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
     </section>
 
     <section>
-      <h2 id="attachment">15. Send a file to this conversation</h2>
+      <h2 id="attachment">16. Send a file to this conversation</h2>
       <p>Alice wants Bob to receive a drawing. She chooses the conversation and
         checks the devices that will receive it. The drawing might be much larger
         than a chat message. The client encrypts it once under a fresh random file key.</p>
       <ol>
-        <li>The <strong>chat</strong> carries a 130-byte encrypted descriptor with the
+        <li>The <strong>chat</strong> first carries a 130-byte descriptor inside an encrypted message with the
           file key, length, creation time, message ID and digest of the encrypted object.</li>
-        <li>The <strong>file</strong> travels as encrypted chunks. Alice can send it
-          directly, queue it or hand Bob a copy on removable storage. Possession of
-          those chunks alone supplies no file key.</li>
-        <li>Bob’s device checks the descriptor, conversation, sender and epoch.
-          It checks the chunks, length and final digest before releasing a complete file.
-          It never opens a sender-supplied path or automatically follows a URL.</li>
+        <li>Bob’s device checks the message, sender, conversation and epoch.
+          The descriptor tells him the exact file size. He can decline without
+          downloading anything else. No sender-supplied path or URL is followed.</li>
+        <li>When Bob accepts, his device calculates the encrypted size, including
+          one 16-byte tag per chunk. It checks that count and digest against
+          the <a href="#ready">upload request</a> or limits its own download
+          accordingly. It checks all the bytes before saving.</li>
       </ol>
+      <p>Bob can be offline. Alice can queue the encrypted message first, then
+        deposit the ciphertext with a service Bob already authorized. The service
+        enforces its own limits. Bob makes his own choice later. Alice can also
+        hand him the encrypted file on a drive.</p>
       <p>One-mebibyte chunks support files up to 64 GiB. The design allows a pending
         key for up to 30 days from creation. Saving, declining or losing membership
         can clear it sooner. Once the key is gone a late copy of the encrypted object
@@ -845,10 +969,10 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
       <h3 id="local-save">Carol joins before Bob presses Save</h3>
       <p>If Alice has a delivery queued, a new epoch stops that send and its
         retries. Sending again needs fresh approval, a fresh file key and new
-        ciphertext. The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/messages.md#mls-attachments">transfer format</a>
+        ciphertext. The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#mls-attachments">transfer format</a>
         is the same whether the original delivery took a minute or a week.</p>
       <p>If Bob already received the file and its descriptor, he can
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/messages.md#saving-after-a-group-change">save his copy locally</a>
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#saving-after-a-group-change">save his copy locally</a>
         while Alice is offline. His device checks the original sender and audience,
         verifies that his membership continued through the change and rechecks
         permission and expiry at the final write. Carol gets no key or preview.
@@ -859,14 +983,14 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
     </section>
 
     <section>
-      <h2 id="archive">16. Keep a file that can be opened years later</h2>
+      <h2 id="archive">17. Keep a file that can be opened years later</h2>
       <p>Alice wants to save a signed contract on a drive. She wants to open it again
         years later even if the chat is gone. Keeping every old message key would
         undermine the <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-9.2">MLS
         deletion schedule</a>. Keeping a separate database of file keys would make
         the drive insufficient on its own.</p>
       <p>For this purpose Alice chooses <strong>Export Archive</strong>. Each recipient
-        has a separate, durable encryption key with a <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/devices.md#authorize-an-archive-key">private owner certificate</a>.
+        has a separate, durable encryption key with a <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/devices.md#authorize-an-archive-key">private owner certificate</a>.
         For a key linked to a Mac, the sender checks both grants and any known
         withdrawals. For an independently held recovery key, only its own grant
         and Alice’s contact are needed. Alice chooses each recipient explicitly.
@@ -875,13 +999,19 @@ Bob can label Carol “Introduced by Alice for Orchard”</pre>
   Slot 1   File key encrypted for one recipient
   Slot 2   Same file key encrypted for another
 Body
-  Encrypted contract and optional signature</pre>
+  Optional encrypted signature header
+  Encrypted contract</pre>
       <p>The body uses the same chunk encryption as chat files. Each of up to 32
         slots uses <a href="https://www.rfc-editor.org/rfc/rfc9180.html#section-6.1">Hybrid Public Key Encryption</a>
         (HPKE) and adds 1,168 bytes. A signed Archive also binds the sender’s signature
         to this particular header. The number of slots, length and presence of a
         signature are visible. The slots carry no recipient IDs.</p>
-      <p>One <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/messages.md#one-reader-two-release-decisions">file reader</a>
+      <p>In a signed Archive, the first encrypted record is the 5,512-byte
+        document header plus its own 16-byte tag. Bob can check the author
+        before reading any contract bytes, even for a tiny contract. Keeping the
+        signature inside the encryption hides the signer from a relay. An
+        unsigned Archive cannot establish authorship.</p>
+      <p>One <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#one-reader-two-release-decisions">file reader</a>
       checks the chunks, total length and end of the stream in private staging.
       For a chat file it checks the descriptor and key lifetime before saving.
       For an Archive it checks the recipient slot, header and any signature.
@@ -893,13 +1023,13 @@ Body
         next year cannot open today’s file.</p>
       <p>A withdrawal stops using that key for future exports once known.
         A retained key can still open old files under a trusted format.
-        The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/messages.md#archive-envelope">Archive rules</a>
+        The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#archive-envelope">Archive rules</a>
         and <a href="https://www.rfc-editor.org/rfc/rfc9180#section-9.7.4">HPKE’s
         recipient compromise limit</a> explain the tradeoff.</p>
     </section>
 
     <section>
-      <h2 id="concurrency">17. Who can change the group?</h2>
+      <h2 id="concurrency">18. Who can change the group?</h2>
       <p>Suppose Alice and Bob administer a group. Bob is offline. A rule that assigned
         him the next change would stall everyone. Instead, either administrator can
         act through any eligible device. Group policy is agreed at creation and bound
@@ -934,7 +1064,7 @@ Body
       it in another group. After the old membership has ended and every removal
       is settled, an administrator can invite her back. She reviews the current
       audience and accepts with fresh MLS keys. The phone can keep its
-      <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#return-after-removal">existing device grant</a>.
+      <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#return-after-removal">existing device grant</a>.
       Her new membership begins at that admission. It grants no earlier messages.</p>
       <p>If Carol was a named administrator, her return restores that power and
       needs explicit confirmation. A lost, copied or withdrawn device needs a
@@ -942,7 +1072,7 @@ Body
       <h3>When two devices act at once</h3>
       <p>Two valid Commits can start from the same parent. Devices check what is
         available together, pick a single successor and keep evidence of the choice.
-        They use <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#choosing-one-successor">a fixed order</a>.</p>
+        They use <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#choosing-one-successor">a fixed order</a>.</p>
       <ol>
         <li>Expel a person.</li>
         <li>Remove devices with signed evidence of withdrawal.</li>
@@ -971,7 +1101,7 @@ Body
     </section>
 
     <section>
-      <h2 id="reconnection">18. What happens when a partition heals?</h2>
+      <h2 id="reconnection">19. What happens when a partition heals?</h2>
       <p>Alice and Bob are administrators. During a network split, Alice removes
       Carol and Bob removes Dan. Each side can keep sending to a different
       audience until it learns of the other change. Neither can recall a message.</p>
@@ -987,12 +1117,12 @@ After reconnecting
           A third, slower peer cannot move the fork earlier than the point
           where the leading histories actually diverged.</li>
         <li><strong>Check each action.</strong> Compare the
-          <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#what-the-mls-adapter-must-supply">original signed changes</a>
+          <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#what-the-mls-adapter-must-supply">original signed changes</a>
           over an independent, verified private channel. Check every device
           that could read the comparison. A valid signature identifies the signing device.
           It cannot prove a remote device installed it or disclosed every alternative.</li>
         <li><strong>Continue one history.</strong> Apply the
-          <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#choosing-one-successor">ordering rule</a> at each fork.
+          <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#choosing-one-successor">ordering rule</a> at each fork.
           If Alice’s branch wins, an administrator must still remove Dan.
           Carry withdrawals across both branches. Never merge live keys,
           forward old plaintext or inherit a discarded invitation.</li>
@@ -1020,7 +1150,7 @@ After reconnecting
       <p>Imagine a slightly different outcome. Everyone installed Alice’s change.
         Bob also signed a valid removal of Dan, but only one device saw it and
         nobody installed it. Comparing the latest MLS state would miss Bob’s decision.</p>
-      <p>Even with identical histories, peers <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#decisions-alongside-the-path">compare removal records</a>.
+      <p>Even with identical histories, peers <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#decisions-alongside-the-path">compare removal records</a>.
         They exchange references and confirmation tags, request missing
         signed actions and check them against the original membership and authority.
         A reference alone cannot remove anyone. Once a device verifies a new expulsion, it holds
@@ -1032,7 +1162,7 @@ After reconnecting
         after restarting the Mac. Resolve Dan’s removal and review the changed
         audience before resuming delivery.</p>
       <p>Check when Dan joined relative to the <em>parent of Bob’s removal</em>.
-        Record the <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#when-a-removal-is-complete">point that excluded him</a>
+        Record the <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#when-a-removal-is-complete">point that excluded him</a>
         on the continuing history. Dan can return by invitation after that point.
         Repeating the same evidence cannot expel him again. An independent
         removal or a return whose order is unclear needs review.</p>
@@ -1063,7 +1193,7 @@ After reconnecting
         proof or conflicting tag keeps affected work on hold.</p>
       <details id="sync-bytes">
         <summary>Inspect the equal-point exchange</summary>
-        <p>These <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/vectors.json">public examples</a> use
+        <p>These <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/vectors.json">public examples</a> use
           unpadded Base64url. The point at epoch 7, the reference and the tag are
           synthetic. The repeated point in Fetch asks for no later changes and
           one missing removal. The signed proof itself would follow separately.</p>
@@ -1077,7 +1207,7 @@ After reconnecting
       <h3 id="repair">Who can rejoin the same conversation?</h3>
       <p>A <em>sponsor</em> is an eligible device on the continuing history.
         It can help a stranded device replace its leaf with fresh keys. The
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#replace-a-stranded-leaf">proof required</a> depends on
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#replace-a-stranded-leaf">proof required</a> depends on
         what that device still has.</p>
       <ul>
         <li><strong>Verified split.</strong> The design would allow automatic
@@ -1110,7 +1240,7 @@ After reconnecting
       <h3 id="interrupted">What if a replacement stops halfway?</h3>
       <p>Alice installed Bob’s replacement at epoch 3. Bob closed his old
         instance of the group, then his laptop stopped. The
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#interrupted-re-entry">protected join record</a>
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#interrupted-re-entry">protected join record</a>
         determines what can happen next.</p>
       <table>
         <caption>After restart, resolve the exact attempt</caption>
@@ -1139,7 +1269,7 @@ After reconnecting
         handoff directly. Never invent a point for a Probe.</p>
       <h3 id="replacement-offer">One offer for invitations and replacements</h3>
       <p>The same signed KeyPackage extension, <code>0xF102</code>, commits to
-        the complete <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#invitations-and-joining">offer</a>.
+        the complete <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#invitations-and-joining">offer</a>.
         Its <code id="p2-binding">82</code> bytes contain a version, a purpose,
         a fresh 32-byte value and a 48-byte digest. Replacement uses purpose
         <code>05</code>. Each device signs for the same parent, sponsor, kind,
@@ -1148,7 +1278,7 @@ After reconnecting
         saves a second extension and a second way to interpret a join.</p>
       <p>Why name the devices twice? Replacing Bob alone and replacing Bob and
         Carol together leave the same roster. In a three-device
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/vectors.json">example</a> with two administrators,
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/vectors.json">example</a> with two administrators,
         the offers take <code id="p2-one-offer">901</code> and
         <code id="p2-pair-offer">997</code> bytes. The binding stays the same size.</p>
       <details id="offer-bytes">
@@ -1163,7 +1293,7 @@ After reconnecting
       </details>
       <h3 id="acceptance">One way to say yes</h3>
       <p>Whether joining or replacing a leaf, Bob sends the same
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#one-acceptance-frame">Acceptance</a>.
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#one-acceptance-frame">Acceptance</a>.
         It carries the offer’s random value, called a nonce, and the exact
         signed KeyPackage. For replacement the nonce is the exchange ID.
         Sending a separate “Replace” message would repeat the same work.</p>
@@ -1173,7 +1303,7 @@ After reconnecting
         authority and signed package again. Reject ambiguous matches and changes
         of route. An identical retry can recover the recorded outcome. It cannot
         grant a second use.</p>
-      <p>In a <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/mls/delivery.rs">trial</a>, both kinds
+      <p>In a <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/mls/delivery.rs">trial</a>, both kinds
         of package traveled through a separate, healthy direct chat. Each raw
         package took <code id="p2-package">12,226</code> bytes. The 34-byte
         prefix and 32-byte nonce brought each Acceptance to
@@ -1181,7 +1311,7 @@ After reconnecting
         Even the largest permitted package fits in one
         <code id="p2-max-acceptance">65,602</code>-byte frame. An independently
         authenticated private handoff carries the same bytes.</p>
-      <p>One <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#one-replacement-procedure">replacement Commit</a>
+      <p>One <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#one-replacement-procedure">replacement Commit</a>
         removes the listed leaves and adds a fresh leaf for each of the same devices.
         Check every offer against the actual change.
         <a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-12.3">MLS applies removals first</a>
@@ -1193,7 +1323,7 @@ After reconnecting
       <p>Show what is missing. A gap in the proof, a removal still to carry out
         and a missing sponsor require different next steps. Keep pending work.
         A peer can withhold evidence. With no independent route or surviving state,
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md">repair can stall</a>.</p>
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md">repair can stall</a>.</p>
       <p><a href="https://www.rfc-editor.org/rfc/rfc9420.html#section-14">MLS leaves sequencing to the application</a>.
       Research on <a href="https://datatracker.ietf.org/doc/html/draft-kohbrok-mls-dmls-03">decentralized MLS</a>
       changes the key schedule. This draft keeps the standard schedule and pays
@@ -1201,18 +1331,21 @@ After reconnecting
     </section>
 
     <section>
-      <h2 id="profile">19. Which cryptography, and why?</h2>
-      <p>By now we have four jobs. Each has one format and one proposed combination
-        of algorithms to implement for this experiment. Their names below combine
-        a letter with the value of the format byte, <code>02</code>.</p>
+      <h2 id="profile">20. Which cryptography, and why?</h2>
+      <p>Each job has its own version. The letter tells Bob what he is reading,
+        the number tells him which rules apply. Documents use <code>03</code>
+        because moving the signature to the front changes how a reader handles
+        the bytes. The other formats use <code>02</code>. The Archive already
+        has a field for choosing its signed interior.</p>
       <table>
         <caption>The proposed formats and their main dependencies</caption>
         <thead><tr><th scope="col">Format</th><th scope="col">What it covers</th><th scope="col">Choice</th></tr></thead>
         <tbody>
           <tr><th scope="row">I2</th><td>Owner, public assertions and private permissions</td><td>ML-DSA-65 and SHA-384</td></tr>
-          <tr><th scope="row">S2</th><td>Documents and Archive signatures</td><td>ML-DSA-65, SHA-384 and an I2 authority</td></tr>
+          <tr><th scope="row">S3</th><td>Signed document headers, including inside Archives</td><td>ML-DSA-65, SHA-384 and an I2 authority</td></tr>
           <tr><th scope="row">C2</th><td>Direct and group chat, including file delivery</td><td>MLS 1.0 with proposed suite <code>0x0020</code> and device-certified ML-DSA-44 leaf keys</td></tr>
           <tr><th scope="row">A2</th><td>Reopenable files</td><td>The same HPKE algorithms as C2, with independent durable recipient keys</td></tr>
+          <tr><th scope="row">D2</th><td>Permission to upload</td><td>Private route key, ML-DSA-65, SHA-384 and an authenticated channel</td></tr>
         </tbody>
       </table>
       <h3>Why two signature sizes?</h3>
@@ -1233,7 +1366,7 @@ After reconnecting
       hybrid suite with 65 becomes available. Both sizes belong to the same
       signature family, so switching between them gives no independent fallback.</p>
       <h3>One encryption toolkit</h3>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/messages.md#suite">shared HPKE selection</a> uses
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/messages.md#suite">shared HPKE selection</a> uses
         <a href="https://www.ietf.org/archive/id/draft-irtf-cfrg-concrete-hybrid-kems-04.html#section-4.2">X-Wing</a>,
         combining <a href="https://csrc.nist.gov/pubs/fips/203/final">ML-KEM-768</a>
         and X25519, with HKDF-SHA384 and ChaCha20-Poly1305. MLS and Archive reuse
@@ -1252,18 +1385,21 @@ After reconnecting
     </section>
 
     <section>
-      <h2 id="migration">20. What if we stop trusting an algorithm?</h2>
+      <h2 id="migration">21. What if we stop trusting an algorithm?</h2>
       <p>Suppose a research result changes confidence in SHA-384. Whether AI helped
         find it or not, the practical questions are the same. What still works?
         How can Alice stop risky operations offline? How can Bob recognize her
         replacement key without trusting the thing they just stopped using?</p>
       <h3>First, limit the affected work</h3>
-      <p>Identity, document, Archive and chat versions are authenticated independently.
+      <p>Identity, document, Archive, chat and upload versions are authenticated independently.
         A client accepts only combinations it implements and its local policy allows.
         A larger version number has no special authority. A peer cannot negotiate
-        a fallback. The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/transitions.md#dependency-inventory">dependency inventory</a>
+        a fallback. The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/transitions.md#dependency-inventory">dependency inventory</a>
         records where a shared component crosses these boundaries.</p>
       <ul>
+        <li><strong>An upload problem.</strong> Stop affected transfers and
+          invalidate their tickets. Alice can still sign a file on her Mac and
+          Bob can open it offline if those formats remain safe.</li>
         <li><strong>A chat-only problem.</strong> Block C2 and its transfers. If the
           owner and grants remain safe, preserve the comparison with Alice. Agree
           on a fresh conversation using a separately reviewed replacement.</li>
@@ -1272,7 +1408,7 @@ After reconnecting
           protection. Existing chats can continue if their dependencies remain safe.</li>
         <li><strong>A shared failure.</strong> If SHA-384 can no longer be trusted
           for these uses, IDs, links, signatures over digests, credential bindings
-          and file protection are all implicated. Stop all four when in doubt.</li>
+          file protection and upload commitments are all implicated. Stop all five when in doubt.</li>
       </ul>
       <p>Blocking works locally even with the old cryptographic provider removed.
         Recheck permissions at release. Work prepared before a block stays invalid
@@ -1293,17 +1429,17 @@ After reconnecting
         of a warning. A fabricated replacement can still fool people who never compare.
         No migration protects copies already exposed. We follow the
         <a href="https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final">NIST guidance on cryptographic agility</a>
-        by planning and <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/transitions.md#required-rehearsal-before-release">rehearsing replacement</a>
+        by planning and <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/transitions.md#required-rehearsal-before-release">rehearsing replacement</a>
         while the original system still works.</p>
     </section>
 
     <section>
-      <h2 id="client">21. What belongs on the Mac</h2>
+      <h2 id="client">22. What belongs on the Mac</h2>
       <p>The proposed client starts with two actions, “Sign a document” and
         “Check a signature”. Someone checking a file can skip key creation altogether.
         Device enrollment appears when a person wants to separate their owner key
         or start a chat. Durable file access has its own setup.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/macos.md">macOS specification</a> calls for a new
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/macos.md">macOS specification</a> calls for a new
         Rust core and a native Swift interface. Rust checks the signed bytes, applies
         permissions, manages encrypted storage and decides what may be released.
         Swift shows the exact operation and gathers confirmation. A narrow platform
@@ -1325,10 +1461,14 @@ After reconnecting
           delivery and the remaining work in each conversation.</li>
       </ul>
       <h3 id="approval">One last check before anything leaves</h3>
+      <p>For an <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/macos.md#receive-a-network-transfer">incoming
+        file</a>, the Mac distinguishes “Header verified” from “File verified”.
+        A transfer limit, a verified author and the final result are separate
+        facts. A rejected transfer produces no preview or partial file.</p>
       <p>Rust records what Alice approved. Selecting a Commit returns the
         proposed change and any outputs still on hold. Just before signing,
         installing or handing off each output, Rust
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/transitions.md#one-release-check">checks that operation again</a>.
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/transitions.md#one-release-check">checks that operation again</a>.
         The handoff and its record happen under the same lock as changes to
         the evidence, contacts and policy.</p>
       <p>A private withdrawal can arrive without changing either the contact
@@ -1339,13 +1479,13 @@ After reconnecting
         work. Re-enabling a blocked operation never revives the old approval.
         A later withdrawal can stop the next handoff. It cannot recall the last one.</p>
       <p>Forming, expanding and repairing a chat all use
-      <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#one-reservation-per-operation">one reservation per target</a>.
+      <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#one-reservation-per-operation">one reservation per target</a>.
       Before submission Alice can cancel and discard the unused secrets. If the
       Mac crashes after it might have sent a change, it must find out what
       happened to that exact change before trying another. Installation, Welcome
       delivery and joining are separate facts.</p>
       <p>A library can consume the private KeyPackage while checking the Welcome,
-        before it stores a joined group. Rust <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/groups.md#one-durable-join">records
+        before it stores a joined group. Rust <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/groups.md#one-durable-join">records
         the intended join</a> before that first call. For a replacement it closes
         the old participation first. On restart, follow the
         <a href="#interrupted">recorded outcome</a>. If uncertain,
@@ -1359,46 +1499,54 @@ After reconnecting
     </section>
 
     <section>
-      <h2 id="evidence">22. What has been checked, and what remains open</h2>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/README.md">specification at revision <code>7442fa4</code></a>
+      <h2 id="evidence">23. What has been checked, and what remains open</h2>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/README.md">specification at revision <code>6c38b31</code></a>
         defines the proposed formats, limits and rejection rules. The paper explains
         the decisions. There is no production client or completed security review
         behind this draft.</p>
       <p>This draft replaces the earlier experimental encodings. Start fresh.
-        The public chain no longer accepts device or Archive operations.
-        The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/reconnect.md#peer-exchange">five Reconnect operations</a> exchange
+        The public chain rejects device and Archive operations. Readers reject
+        the old document layout instead of guessing where the signature is.
+        The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/reconnect.md#peer-exchange">five Reconnect operations</a> exchange
         verified group evidence. Private permissions travel separately. The
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/permissions.rs">permission reader</a> checks the owner’s
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/permissions.rs">permission reader</a> checks the owner’s
         signature before interpreting any private fields.</p>
       <h3>Reproducible today</h3>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/fixtures.swift">Swift generator</a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/fixtures.swift">Swift generator</a>
         uses CryptoKit and OpenSSL to produce public examples. An
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/README.md">offline Rust suite</a> checks them.
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/README.md">offline Rust suite</a> checks them.
         Start with the <a href="#signatures">first signature</a>. Follow the same
         owner through two devices, an introduction, loss of the Mac, replacement
         and retirement. A separate set exercises site claims.</p>
-      <p>All <code id="p2-policy-tests">159</code> checks passed with both the
+      <p>All <code id="p2-policy-tests">175</code> checks passed with both the
         published examples and freshly generated Swift fixtures. They cover
         interrupted owner changes, signing randomness, a 216-entry GitHub proof,
-        files, <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/decisions.rs">removals despite identical histories</a>,
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/repair.rs">replacement approvals</a> and
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/admission.rs">interrupted joins</a>.
+        files, <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/decisions.rs">removals despite identical histories</a>,
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/repair.rs">replacement approvals</a> and
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/admission.rs">interrupted joins</a>.
         Site responses are simulated. All example secrets are public.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/claims.rs">publication tests</a> compare the exact bytes
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/delivery.rs">delivery tests</a>
+        exercise early data, an invalid uploader, a spent ticket, simultaneous
+        claims on limited space and a withdrawal after Ready. The
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/vectors.rs">file tests</a> check how
+        many bytes remain unread after a refusal, including inside a signed
+        Archive. These tests use memory. They cannot establish how much traffic
+        a real service can handle.</p>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/claims.rs">publication tests</a> compare the exact bytes
         before and after private changes. The contact and GitHub post stay
-        identical. The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/reconnect.rs">reconnection checks</a> replay
+        identical. The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/reconnect.rs">reconnection checks</a> replay
         18 combinations of previously recorded exclusions and delivery order.
         Shorter replies preserve the same request or conflict outcome in
         <code id="p2-comparisons">6,150</code> comparisons.</p>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/release.rs">release tests</a> introduce
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/release.rs">release tests</a> introduce
         a removal between selection and delivery. They also simulate retries,
         a policy block followed by re-enabling, a dispute cleared after restart
-        and a local file save after the group changes. The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/retention.rs">retention tests</a>
+        and a local file save after the group changes. The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/retention.rs">retention tests</a>
         count skipped keys across both chains and the entire group. They use
         labels for the keys. They cannot demonstrate actual erasure.</p>
       <h3 id="provider-tests">What ran with real MLS messages</h3>
       <p>All <code id="p2-mls-tests">20</code>
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/README.md#private-mls-handshakes">private MLS tests</a>
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/README.md#private-mls-handshakes">private MLS tests</a>
         passed with OpenMLS 0.10.0, its libcrux provider and temporary keys.</p>
       <ul>
         <li>Two administrators in a four-device group removed different people.
@@ -1416,7 +1564,7 @@ After reconnecting
           that device joined at epoch 4 and exchanged messages.</li>
         <li>Two expired invitations blocked individual retries. One joint
           replacement worked with two fresh leaves and separate Welcomes.</li>
-        <li>With a proposal queued, the <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/mls/commit.rs">Commit builder</a>
+        <li>With a proposal queued, the <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/mls/commit.rs">Commit builder</a>
           expanded a chat on approval or refreshed it without admitting anyone on decline.</li>
         <li>Abandoning a staged Welcome left no installed group, and the
           provider could no longer find the consumed package for a retry.</li>
@@ -1441,9 +1589,9 @@ After reconnecting
           worked. The <a href="#paused-direct">paused direct chat</a> also recovered
           before content resumed.</li>
       </ul>
-      <p>The <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/mls/lifecycle.rs">provider trials</a>
+      <p>The <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/mls/lifecycle.rs">provider trials</a>
         use in-memory state and assume application approvals. The
-        <a href="https://github.com/keys-pub/keys/blob/7442fa45dc1c259f4e9daff9134cc7af41330532/docs/spec/conformance/mls/evidence.rs">signer checks</a> cover
+        <a href="https://github.com/keys-pub/keys/blob/6c38b31b80ec61e455250bf6d5a602f92758794d/docs/spec/conformance/mls/evidence.rs">signer checks</a> cover
         specific removals with live group state. The equal-head case with an
         uninstalled action runs in the policy model. <strong>Automatic repair
         remains disabled.</strong> It needs independent validation of sent and
@@ -1460,6 +1608,9 @@ After reconnecting
         <li>Interrupt every durable write during a replacement, including
           partial success in a batch. Verify delivery holds across restart
           and actual deletion of skipped keys after sleep and rollback.</li>
+        <li>Measure memory, disk, CPU and outgoing traffic through the actual
+          proxy and service, including stalled uploads, lost connections and
+          concurrent reservations. Check that rejected bodies never spool to disk.</li>
         <li>Test real hardware, optional unlock providers, authorized site accounts,
           transport and recovery on a clean machine. Demonstrate what is permanently
           lost in each failure.</li>
