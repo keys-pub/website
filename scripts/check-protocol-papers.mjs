@@ -15,6 +15,11 @@ for (const n of [1, 2]) {
   const toc = html.match(/<nav\b[^>]*>([\s\S]+?)<\/nav>/)[1]
   const chapters = [...html.matchAll(/<h2 id="([^"]+)"/g)].map(match => match[1])
   assert(chapters.length)
+  if (n === 2) {
+    const numbers = [...html.matchAll(/<h2 id="[^"]+">(\d+)\. /g)].map(m => Number(m[1]))
+    assert.deepEqual(numbers, chapters.map((_, i) => i + 1))
+    assert.equal(chapters[6], 'delivery')
+  }
   assert.deepEqual([...toc.matchAll(/href="#([^"]+)"/g)].map(match => match[1]), chapters)
   papers.set(path, { html, ids })
 }
@@ -94,6 +99,7 @@ function digest(...parts) {
 }
 const domain = label => Buffer.from('keys.pub/2/' + label + '\0')
 const format = Buffer.of(2)
+const s3 = Buffer.of(3)
 const owner = sample('owner')
 assert.equal(owner, 'keys12dryanzatp3p4praw92azn6ks6dpchrzzlx3fmt7em42gkngpszaauj2xykgxzl6z8r0eexft3z55gzsm6x')
 const identity = decode('U0ZOzF1YYhqEfXFV0U9WhpocXGIXzRTtfs7qpFpoDAXe8koxLIML-hHG_OTJXEVK', 48)
@@ -131,9 +137,13 @@ const armor = 'keys.pub/2/signature '
 assert(sample('signature').startsWith(armor))
 const record = decode(sample('signature').slice(armor.length), 5512)
 const signer = digest(domain('signer'), format, publicKey)
-assert.deepEqual(record.subarray(0, 50), Buffer.concat([signer, format, format]))
+assert.deepEqual(record.subarray(0, 50), Buffer.concat([signer, s3, format]))
 assert.deepEqual(record.subarray(50, 2002), publicKey)
 const signed = authenticate(record, 'content')
+assert.equal(signed.length, 2203)
+assert(!paper.includes('the last 3,309 bytes are always the signature'))
+assert(paper.includes('<th scope="row">S3</th>'))
+assert(paper.includes('<th scope="row">D2</th>'))
 const message = Buffer.from(sample('message') + '\n')
 assert.equal(message.length, 13)
 assert.deepEqual(signed.subarray(2002, 2147), Buffer.concat([identity, head, Buffer.alloc(49)]))
@@ -149,6 +159,9 @@ const [revision] = pins
 assert.match(revision, /^[a-f0-9]{40}$/)
 assert(paper.includes('specification at revision <code>' + revision.slice(0, 7) + '</code>'))
 for (const section of [
+  'messages.md#verify-the-header-first', 'delivery.md#exchange', 'delivery.md#resource-limits',
+  'conformance/README.md#delivery-before-data', 'conformance/delivery.rs', 'conformance/vectors.rs',
+  'macos.md#receive-a-network-transfer',
   'conformance/permissions.rs', 'conformance/mls/recovery.rs', 'conformance/claims.rs',
   'devices.md#private-permissions', 'devices.md#sharing-and-checking-permissions',
   'conformance/mls/evidence.rs', 'conformance/mls/commit.rs', 'conformance/mls/lifecycle.rs',
@@ -211,12 +224,44 @@ assert.deepEqual(closed, grant(mac))
 assert(!closed.equals(grant(phone)) && !closed.equals(head))
 const macDocument = authenticate(decode(sample('mac-signature'), 5512), 'content', key65(macKey))
 assert.deepEqual(macDocument, Buffer.concat([
-  digest(domain('signer'), format, macKey), format, format, macKey,
+  digest(domain('signer'), format, macKey), s3, format, macKey,
   identity, grant(mac), signed.subarray(2098),
 ]))
 assert.equal(bundle.length, 2003 + create.length + 3309)
 assert(!/GrantDevice|RevokeDevice|GrantArchive|RevokeArchive/.test(paper))
 console.log('Verified the two private device certificates, linked Archive, Mac document and exact withdrawal.')
+
+// Verify the separate upload example as a relay. No private certificate or
+// plaintext descriptor is needed. Ready itself needs the authenticated session.
+const routeKey = decode(sample('route-key'), 1952)
+for (const other of [publicKey, macKey, phone.subarray(51)]) assert(!routeKey.equals(other))
+const challenge = decode(sample('challenge'), 82)
+const request = decode(sample('request'), 3439)
+const ready = decode(sample('ready'), 82)
+const blob = decode(sample('blob'), 29)
+assert.equal(count('challenge-size'), challenge.length)
+assert.equal(count('request-size'), request.length)
+assert.equal(count('ready-size'), ready.length)
+assert.equal(count('document-header'), record.length)
+assert.equal(count('preflight-size'), request.length + record.length)
+assert.equal(count('attached-size'), record.length + message.length)
+assert.deepEqual(challenge.subarray(0, 66), Buffer.concat([Buffer.of(2, 3), Buffer.alloc(32, 92), Buffer.alloc(32, 93)]))
+assert.equal(challenge.readBigUInt64BE(66), 1_800_000_120n)
+assert.equal(challenge.readBigUInt64BE(74), 4096n)
+const transfer = authenticate(request, 'delivery', key65(routeKey))
+assert.equal(transfer.length, 130)
+assert.deepEqual(transfer.subarray(0, 74), challenge.subarray(0, 74))
+assert.equal(transfer.readBigUInt64BE(74), BigInt(blob.length))
+assert(transfer.readBigUInt64BE(74) <= challenge.readBigUInt64BE(74))
+assert.equal(blob.length, message.length + 16)
+assert.deepEqual(transfer.subarray(82), digest(blob))
+assert.deepEqual(ready, Buffer.concat([Buffer.of(2, 1), challenge.subarray(34, 66), digest(domain('ready'), transfer)]))
+// A valid signature from the author cannot stand in for the route key.
+assert(!verify(null, Buffer.concat([domain('delivery'), transfer]), ownerKey, request.subarray(130)))
+const changedLength = Buffer.from(transfer)
+changedLength[81] ^= 1
+assert(!verify(null, Buffer.concat([domain('delivery'), changedLength]), key65(routeKey), request.subarray(130)))
+console.log('Verified S3 sizes, the D2 ticket, uploader signature, ciphertext commitment and Ready.')
 
 const recipients = count('seats') - 1
 const common = count('common')
