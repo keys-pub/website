@@ -136,3 +136,38 @@ assert.deepEqual(signed.subarray(2002, 2147), Buffer.concat([identity, head, Buf
 assert.equal(signed.readBigUInt64BE(2147), BigInt(message.length))
 assert.deepEqual(signed.subarray(2155), digest(message))
 console.log('Verified the Protocol 2 contact, Create, head and detached document signature. Both papers link correctly.')
+
+// All chapter references and the printed revision must describe one draft.
+const specLinks = [...paper.matchAll(/href="https:\/\/github\.com\/keys-pub\/keys\/blob\/([^/]+)\/docs\/spec\/([^"]+)"/g)]
+const pins = new Set(specLinks.map(match => match[1]))
+assert.equal(pins.size, 1)
+const [revision] = pins
+assert.match(revision, /^[a-f0-9]{40}$/)
+assert(paper.includes('specification at revision <code>' + revision.slice(0, 7) + '</code>'))
+assert(specLinks.some(([, , path]) => path === 'conformance/mls/evidence.rs'))
+const c2 = paper.match(/<tr><th scope="row">C2<\/th>.*?<\/tr>/)[0]
+assert(c2.includes('0x0020') && c2.includes('ML-DSA-44') && !c2.includes('ML-DSA-65'))
+
+function count(name) {
+  const s = sample(name)
+  assert.match(s, /^[1-9]\d{0,2}(,\d{3})*$/)
+  return Number(s.replaceAll(',', ''))
+}
+// A minimal, still-live contact has a 2-byte framing length before each
+// subsequent commitment. Only the bytes after the ID use Base64url.
+const fullSize = events => owner.length + 1 + Math.ceil(4 * (bundle.length + (events - 1) * (3463 + 2) - 48) / 3)
+assert.equal(count('claim-contact'), fullSize(216))
+assert.equal(count('claim-part') + 2, 1_000_000)
+assert(fullSize(215) < count('claim-part') && fullSize(216) > count('claim-part'))
+assert.equal(Math.ceil(7 * 1024 * 1024 / count('claim-part')), 8)
+
+const recipients = count('seats') - 1
+const common = count('common')
+const slot = count('welcome') - common
+assert.equal(recipients, 255)
+assert(slot > 0)
+assert.equal(count('stored'), common + recipients * slot)
+assert.equal(count('sent'), count('welcome') * recipients)
+const outbox = 256 * 1024 * 1024
+assert(count('stored') < outbox && count('sent') > outbox)
+console.log('Verified the pinned draft, MLS suite, Gist boundary and Welcome storage and traffic totals.')
